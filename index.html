@@ -48,6 +48,7 @@ a{color:inherit}
 .rbtn .t{font-family:var(--num);font-size:26px;font-weight:600;line-height:1;grid-row:span 2}
 .rbtn .nm{font-weight:700;line-height:1.3}
 .rbtn .sm{font-size:12px;color:var(--sub)}
+.aip{display:block;font-size:11px;color:var(--sub);text-align:right}
 .rbtn .t.st{font-family:inherit;font-size:13px;font-weight:700;align-self:center;text-align:center;border:1.5px solid var(--strong);border-radius:4px;padding:5px 0;line-height:1.2}
 .rbtn .t.st.end{background:var(--strong);color:var(--inv)}
 .rbtn .t.st small{display:block;font-family:var(--num);font-weight:600;font-size:11px}
@@ -410,6 +411,8 @@ function renderMain(){
    <span><small>コース</small>${esc(r.venue)}${esc(r.race_no)}R <span class="n">${esc(r.surface)}${esc(r.distance)}m</span>${esc(r.turn?r.turn+'回り':'')}</span>
    <span><small>頭数</small><span class="n">${r.n}</span>頭</span>
    <span><small>条件</small>${esc(r.category)} ${esc(r.weight_type)}</span>
+   ${r.track?`<span><small>馬場</small>${esc(r.surface)} <span class="n">${esc(r.track.cond)}</span><small>（${esc(r.track.cond_note)}）</small></span>`:''}
+   ${r.track&&r.track.cushion!=null?`<span><small>クッション値</small><span class="n">${f1(r.track.cushion)}</span>${esc(r.track.cushion_label)}<small>（${esc(r.track.cushion_at)}測定）</small></span>`:''}
   </div>
   ${r.note&&r.note.url?`<aside class="notebox" aria-label="サイト作成者の予想">
    <div class="nb-l"><span class="nb-tag">${icon('list')}サイト作成者の予想（note・有料）</span>
@@ -427,15 +430,15 @@ function renderMain(){
    <button data-v="early" aria-pressed="${view==='early'}">序盤</button><button data-v="c4" aria-pressed="${view==='c4'}">4コーナー</button></div>
    <span class="note" style="margin:0">内ラチを上、進行方向を右に描いています</span></div>
    <div class="strip-scroll"><div class="strip" id="strip"><svg></svg></div></div>
-   <div class="legend"><span><i style="box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--strong)"></i>AI勝率の上位3頭</span><span><i></i>丸の色は枠の色</span><span><i class="dash"></i>近走の通過順なし（位置は推定）</span></div>
+   <div class="legend"><span><i style="box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--strong)"></i>総合勝率の上位3頭</span><span><i></i>丸の色は枠の色</span><span><i class="dash"></i>近走の通過順なし（位置は推定）</span></div>
   </div></div>
  </section>
  <section id="s-scn"><h3>${icon('style')}ペース別のAI勝率</h3>
-  <p class="lead">ペースがハイ・ミドル・スローになった場合に、各馬の勝率がどう変わるかの試算です（％は元のAI勝率からの増減の割合）。過去の重賞で「ペース×脚質」ごとの3着内率の差を使って、AI勝率を補正しました。上の予報の確率で3つを平均すると、ほぼ元のAI勝率に戻ります。</p>
+  <p class="lead">ペースがハイ・ミドル・スローになった場合に、各馬の勝率がどう変わるかの試算です（％は元の勝率からの増減の割合）。過去の重賞で「ペース×脚質」ごとの3着内率の差を使って、勝率を補正しました。上の予報の確率で3つを平均すると、ほぼ元のAI勝率に戻ります。</p>
   <div class="tbl-scroll"><table class="scn" id="scn"></table></div></section>
  <section id="s-board"><div class="board"><div>
   <h3>${icon('list')}予想表</h3>
-  <p class="lead">AI勝率は、オッズや人気を使わずに、10年以上分の重賞データ（戦績・距離とコースの適性・騎手・血統・枠・脚質）から出した確率です。予想オッズの欄は書き換えられます。期待値＝AI勝率×オッズで、1.00を超えると黒地で示します。馬名を押すと、過去10走の詳細・位置取りの推移・条件別成績・対戦・予想の根拠が開きます。</p>
+  <p class="lead">${R.horses.some(h=>h.p_ai!=null)?`勝率は「総合勝率」です。オッズや人気を使わずに10年以上分の重賞データ（戦績・適性・騎手・血統・枠・脚質・馬場）から出したAI勝率（下の小さい数字）と、人気から見た勝率を3対7で合わせています。${R.blend_src==='odds'?'人気はJRAの発売中オッズの順です。':'オッズの発売前は、予想人気で計算しています。'}予想オッズの欄は書き換えられます。期待値＝勝率×オッズで、1.00を超えると黒地で示します。`:'このレースの勝率は、オッズや人気を使わないAI勝率です（総合勝率の導入前）。予想オッズの欄は書き換えられます。期待値＝勝率×オッズで、1.00を超えると黒地で示します。'}馬名を押すと、過去10走の詳細・位置取りの推移・条件別成績・対戦・予想の根拠が開きます。</p>
   <div class="tbl-scroll"><table class="main" id="tbl"></table></div>
  </div><aside class="calc" id="calc" aria-label="期待値の計算"></aside></div></section>
  <section id="s-heat"><h3>${icon('gate')}組み合わせマップ（馬連・ワイド）</h3>
@@ -509,12 +512,12 @@ function renderTable(){
   <td class="c-nm nm"><b>${esc(h.name)}</b><small>${esc(h.sexage)} ${f1(h.kinryo)}kg 父${esc(h.sire||'–')}<span class="only-s"> ${esc(h.jockey)} ${esc(STYLE[h.style]??'')}</span></small></td>
   <td class="c-jk">${esc(h.jockey)}</td>
   <td class="c-st">${esc(STYLE[h.style]??'–')}</td>
-  <td class="c-p r"><span class="cell-l">AI勝率</span><span class="pbar"><span class="hide-s" style="width:${Math.round(h.p/maxp*44)}px"></span><b class="n">${pct(h.p)}</b></span></td>
+  <td class="c-p r"><span class="cell-l">勝率</span><span class="pbar"><span class="hide-s" style="width:${Math.round(h.p/maxp*44)}px"></span><b class="n">${pct(h.p)}</b></span>${h.p_ai!=null?`<small class="aip n">AI ${pct(h.p_ai)}</small>`:''}</td>
   <td class="c-p3 r"><span class="cell-l">3着内</span><span class="n">${pct(h.p3,0)}</span></td>
   <td class="c-o r"><span class="cell-l">予想オッズ</span><input class="odds ${ed?'edited':''}" inputmode="decimal" aria-label="${esc(h.name)}の単勝オッズ" data-num="${h.num}" value="${f1(h._o)}"></td>
   <td class="c-ev r"><span class="cell-l">期待値</span><span class="ev ${h._ev>=1?'hi':''}">${f2(h._ev)}</span></td>
  </tr>`}).join('');
- $('#tbl').innerHTML=`<thead><tr><th></th>${th('num','馬番')}<th>馬名</th><th class="c-jk">騎手</th>${th('st','脚質')}${th('p','AI勝率','r')}${th('p3','3着内','r')}${th('o','予想オッズ','r')}${th('ev','期待値','r')}</tr></thead><tbody>${rows}</tbody>`;
+ $('#tbl').innerHTML=`<thead><tr><th></th>${th('num','馬番')}<th>馬名</th><th class="c-jk">騎手</th>${th('st','脚質')}${th('p','勝率','r')}${th('p3','3着内','r')}${th('o','予想オッズ','r')}${th('ev','期待値','r')}</tr></thead><tbody>${rows}</tbody>`;
  $('#tbl').querySelectorAll('th button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(sortKey===k)sortDir*=-1;else{sortKey=k;sortDir=k==='num'||k==='st'||k==='o'?1:-1}renderTable()});
  $('#tbl').querySelectorAll('tr.h').forEach(tr=>{
   const tog=e=>{if(e.target.closest('input'))return;openHorse(+tr.dataset.i,tr)};
@@ -534,7 +537,7 @@ function renderScn(){
  const row=h=>`<tr><td class="nm">${gateB(h,1)} ${esc(h.name)}</td><td>${esc(STYLE[h.style]??'–')}</td><td class="r n">${pct(h.p)}</td>${['H','M','S'].map(cell(h)).join('')}</tr>`;
  const mv=k=>{const x=[...hs].filter(h=>h.style!=null).sort((a,b)=>(b.scn[k]/b.p)-(a.scn[k]/a.p))[0];return x?`${PACE[k]}なら ${x.num}番 ${esc(x.name)}（${STYLE[x.style]}）`:''};
  $('#scn').innerHTML=`<caption class="note" style="text-align:left;caption-side:top;margin-bottom:8px">いちばん上がる馬：${['H','M','S'].map(mv).filter(Boolean).join('／')}</caption>
- <thead><tr><th>馬</th><th>脚質</th><th class="r">AI勝率</th><th class="r">ハイなら（${pct(R.pace.H,0)}）</th><th class="r">ミドルなら（${pct(R.pace.M,0)}）</th><th class="r">スローなら（${pct(R.pace.S,0)}）</th></tr></thead>
+ <thead><tr><th>馬</th><th>脚質</th><th class="r">勝率</th><th class="r">ハイなら（${pct(R.pace.H,0)}）</th><th class="r">ミドルなら（${pct(R.pace.M,0)}）</th><th class="r">スローなら（${pct(R.pace.S,0)}）</th></tr></thead>
  <tbody>${hs.slice(0,8).map(row).join('')}</tbody><tbody class="more" hidden>${hs.slice(8).map(row).join('')}</tbody>`;
  if(hs.length>8){const b=document.createElement('button');b.className='btn';b.style.marginTop='10px';b.textContent=`残り${hs.length-8}頭も表示`;b.onclick=()=>{$('#scn .more').hidden=false;b.remove()};$('#scn').after(b)}
 }
@@ -574,7 +577,7 @@ function renderDrawer(){
  dr.querySelector('.dpanel').innerHTML=`<div class="dhead"><div>${gateB(h)} <span class="mark">${esc(h.mark||'')}</span></div>
   <div class="dname"><h2 id="dtitle">${esc(h.name)}</h2><p>${esc(h.sexage)}・${f1(h.kinryo)}kg・${esc(h.jockey)}${h.trainer?'・'+esc(h.trainer)+'厩舎':''}</p><p class="sub">父 ${esc(h.sire||'–')}／母 ${esc(h.dam||'–')}（母の父 ${esc(h.bms||'–')}）</p></div>
   <button class="dclose" aria-label="閉じる"><svg class="i" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  <div class="dkpi"><span><small>AI勝率</small><b class="n">${pct(h.p)}</b></span><span><small>3着内</small><b class="n">${pct(h.p3,0)}</b></span><span><small>予想オッズ</small><b class="n">${f1(o)}</b></span><span><small>単勝期待値</small><b class="n ${ev>=1?'evb':''}">${f2(ev)}</b></span><span><small>脚質</small><b>${esc(STYLE[h.style]??'–')}</b></span>
+  <div class="dkpi"><span><small>総合勝率</small><b class="n">${pct(h.p)}</b></span>${h.p_ai!=null?`<span><small>AI勝率（オッズなし）</small><b class="n">${pct(h.p_ai)}</b></span><span><small>人気から見た勝率</small><b class="n">${pct(h.pq)}</b></span>`:''}<span><small>3着内</small><b class="n">${pct(h.p3,0)}</b></span><span><small>予想オッズ</small><b class="n">${f1(o)}</b></span><span><small>単勝期待値</small><b class="n ${ev>=1?'evb':''}">${f2(ev)}</b></span><span><small>脚質</small><b>${esc(STYLE[h.style]??'–')}</b></span>
   <span><small>ペース別勝率</small><b class="n sc">H ${pct(h.scn?.H)} / M ${pct(h.scn?.M)} / S ${pct(h.scn?.S)}</b></span></div>
   <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-d="${k}" aria-selected="${dTab===k}">${l}</button>`).join('')}</div>
   <div class="dbody">${dBody(h)}</div>`;
@@ -649,8 +652,8 @@ function renderResult(){
   sumI+=inv;sumR+=ret;
   return `<tr><td>${l.replace('<wbr>','')}</td><td>${inv?`<span class="hitb ${ret>0?'on':''}">${ret>0?'的中':'はずれ'}</span>`:'<span class="note" style="margin:0">見送り</span>'}</td><td class="r n">${inv?inv.toLocaleString():'–'}</td><td class="r n">${inv?Math.round(ret).toLocaleString():'–'}</td><td class="r n"><b>${inv?((ret-inv>=0?'+':'')+Math.round(ret-inv).toLocaleString()):'–'}</b></td></tr>`}).join('');
  $('#s-result').innerHTML=`<h3>${icon('done')}レース結果</h3>
- <p class="lead">JRA公式の結果です（${esc(res.fetched)}取得）。${res.cond?`馬場は${esc(res.cond)}、`:''}${res.pace?`ペースは${{H:'ハイ',M:'ミドル',S:'スロー'}[res.pace]}でした。`:''}AI順位は、発走前のAI勝率の順位です。</p>
- <div class="rs-grid"><div><h4>着順</h4><div class="tbl-scroll"><table class="mini rs"><thead><tr><th>着</th><th>馬番</th><th>馬名</th><th class="r">人気</th><th class="r">AI順位</th><th class="r">タイム・着差</th><th class="r">上がり</th><th>通過</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+ <p class="lead">JRA公式の結果です（${esc(res.fetched)}取得）。${res.cond?`馬場は${esc(res.cond)}、`:''}${res.pace?`ペースは${{H:'ハイ',M:'ミドル',S:'スロー'}[res.pace]}でした。`:''}予想順位は、発走前の勝率（総合勝率）の順位です。</p>
+ <div class="rs-grid"><div><h4>着順</h4><div class="tbl-scroll"><table class="mini rs"><thead><tr><th>着</th><th>馬番</th><th>馬名</th><th class="r">人気</th><th class="r">予想順位</th><th class="r">タイム・着差</th><th class="r">上がり</th><th>通過</th></tr></thead><tbody>${rows}</tbody></table></div></div>
  <div><h4>払戻金（100円あたり）</h4><dl class="pays">${pays}</dl></div></div>
  <h4 style="margin-top:20px">おすすめの買い方の結果（1レース1,000円）</h4>
  <div class="tbl-scroll"><table class="mini"><thead><tr><th>買い方</th><th>結果</th><th class="r">購入</th><th class="r">払戻</th><th class="r">収支</th></tr></thead><tbody>${prow}</tbody></table></div>
