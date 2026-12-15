@@ -22,6 +22,7 @@ except ImportError:
 import reasons
 import review
 import review_decisions
+import advice
 import reads
 import situation
 import tactics
@@ -180,6 +181,7 @@ def analyse(ev, me, r, model, pfm, rrows, crows):
     rl = reads.read_lines(ev, me, r.setdefault("_shown", set()))
     if rl:
         comments.append({"h": "他家の河の読み", "t": rl})
+    comments += advice.cards(ev, me, a, ai, r["_shown"], r["label"])
     comments.append({"h": "点数状況", "t": sit_lines[:3]})
     flag = (a != ai and probs[a] < 0.15) or bool(pf and pf["verdict"] != "問題なし") or \
         any(c_["h"].startswith(("リーチ判断(ダマ推奨", "リーチ判断(リーチ推奨", "鳴き判断(鳴")) for c_ in comments)
