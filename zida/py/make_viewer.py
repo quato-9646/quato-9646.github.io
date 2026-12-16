@@ -201,6 +201,9 @@ def analyse(ev, me, r, model, pfm, rrows, crows):
         "riichi_now": bool(ev["riichi"]),
         "scores": ctx["scores"], "oya": ctx["oya"], "honba": ctx["honba"], "sticks": ctx["sticks"],
         "comments": comments, "flag": bool(flag), "match": a == ai,
+        # 成績まとめ用: 場面(r=他家のリーチ後 / c=平場)、悪手(AI推奨より確率が50ポイント以上低い打牌)
+        "cat": "r" if any(int(ev["f"][k]) for k in (1, 2, 3)) else "c",
+        "bad": 1 if probs[ai] - probs[a] >= 0.5 else 0,
     }
 
 
@@ -218,9 +221,17 @@ def build_game(model, models, path, target, progress=None):
                   for r in rounds]
     total = sum(len(r["events"]) for r in rounds if not r["broken"])
     done = 0
+    calls = [[], [], [], []]
     for seat in range(4):
         rrows = review_decisions.judge_riichi(riichi_model, dec, seat, om) if riichi_model is not None else []
         crows = review_decisions.judge_call(call_model, dec, seat, cm) if call_model is not None else []
+        for cr in crows:                  # 鳴き判断の成績(AIがほぼ鳴かない場面は、迷う余地が無いので除く)
+            e2, pa = cr["ev"], cr["p_call_adj"]
+            did = e2["label"] > 0
+            if not did and pa < 0.05:
+                continue
+            p_act = pa if did else 1 - pa
+            calls[seat].append({"m": int((pa >= 0.5) == did), "b": int(max(pa, 1 - pa) - p_act >= 0.5)})
         for r, o in zip(rounds, out_rounds):
             if r["broken"]:
                 continue
@@ -230,7 +241,7 @@ def build_game(model, models, path, target, progress=None):
                     done += 1
                     if progress and done % 5 == 0:
                         progress(done, total)
-    return {"title": os.path.basename(path), "names": list(names), "me": me0, "rounds": out_rounds}
+    return {"title": os.path.basename(path), "names": list(names), "me": me0, "rounds": out_rounds, "calls": calls}
 
 
 def make_html(games):
