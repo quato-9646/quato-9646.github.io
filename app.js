@@ -155,6 +155,7 @@ function renderMain(){
  <section id="s-board"><div class="board"><div>
   <h3>${icon('list')}予想表</h3>
   <p class="lead">${R.light?`勝率は「総合勝率」です。JRAの全レースの戦績・スピード指数・騎手・調教師・枠・位置取りから出したAI勝率（下の小さい数字）と、人気から見た勝率を合わせています。${R.blend_src==='odds'?'人気はJRAの発売中オッズの順です。':'オッズの発売前は、予想人気で計算しています。'}予想オッズの欄は書き換えられます。期待値＝勝率×オッズで、1.00を超えると黒地で示します。馬名を押すと近走が開きます。`:R.horses.some(h=>h.p_ai!=null)?`勝率は「総合勝率」です。オッズや人気を使わずに10年以上分の重賞データ（戦績・適性・騎手・血統・枠・脚質・馬場）と2021年からの全レースのスピード指数から出したAI勝率（下の小さい数字）と、人気から見た勝率を3対7で合わせています。${R.blend_src==='odds'?'人気はJRAの発売中オッズの順です。':'オッズの発売前は、予想人気で計算しています。'}予想オッズの欄は書き換えられます。期待値＝勝率×オッズで、1.00を超えると黒地で示します。`:'このレースの勝率は、オッズや人気を使わないAI勝率です（総合勝率の導入前）。予想オッズの欄は書き換えられます。期待値＝勝率×オッズで、1.00を超えると黒地で示します。'}馬名を押すと、過去10走の詳細・位置取りの推移・条件別成績・対戦・予想の根拠が開きます。</p>
+  <div class="sortbar" id="sortbar" role="group" aria-label="予想表の並び替え"></div>
   <div class="tbl-scroll"><table class="main" id="tbl"></table></div>
  </div><aside class="calc" id="calc" aria-label="期待値の計算"></aside></div></section>
  <section id="s-heat"><h3>${icon('gate')}組み合わせマップ（馬連・ワイド）</h3>
@@ -235,7 +236,11 @@ function renderTable(){
   <td class="c-ev r"><span class="cell-l">期待値</span><span class="ev ${h._ev>=1?'hi':''}">${f2(h._ev)}</span></td>
  </tr>`}).join('');
  $('#tbl').innerHTML=`<thead><tr><th></th>${th('num','馬番')}<th>馬名</th><th class="c-jk">騎手</th>${th('st','脚質')}${th('p','勝率','r')}${th('p3','3着内','r')}${th('o','予想オッズ','r')}${th('ev','期待値','r')}</tr></thead><tbody>${rows}</tbody>`;
- $('#tbl').querySelectorAll('th button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(sortKey===k)sortDir*=-1;else{sortKey=k;sortDir=k==='num'||k==='st'||k==='o'?1:-1}renderTable()});
+ const SB=[['num','馬番'],['p','勝率'],['o','オッズ'],['ev','期待値']];
+ const sb=$('#sortbar');if(sb){sb.innerHTML='<span class="sl">並び替え</span>'+SB.map(([k,l])=>`<button data-k="${k}" aria-pressed="${sortKey===k}" aria-label="${l}で並び替え${sortKey===k?(sortDir<0?'（大きい順）':'（小さい順）'):''}">${l}${sortKey===k?`<span class="dir" aria-hidden="true">${sortDir<0?'▼':'▲'}</span>`:''}</button>`).join('')+`<span class="hint">${(SB.find(x=>x[0]===sortKey)||[,'脚質'])[1]}の${sortDir<0?'大きい順':'小さい順'}。同じボタンをもう一度押すと逆になります。</span>`;}
+ const sortBy=k=>{if(sortKey===k)sortDir*=-1;else{sortKey=k;sortDir=k==='num'||k==='st'||k==='o'?1:-1}renderTable()};
+ $('#tbl').querySelectorAll('th button').forEach(b=>b.onclick=()=>sortBy(b.dataset.k));
+ if(sb)sb.querySelectorAll('button').forEach(b=>b.onclick=()=>{sortBy(b.dataset.k);sb.querySelector(`[data-k="${b.dataset.k}"]`)?.focus()});
  $('#tbl').querySelectorAll('tr.h').forEach(tr=>{
   const tog=e=>{if(e.target.closest('input'))return;openHorse(+tr.dataset.i,tr)};
   tr.onclick=tog;tr.onkeydown=e=>{if(e.target.closest('input'))return;if(e.key==='Enter'||e.key===' '){e.preventDefault();tog(e)}};
@@ -606,6 +611,33 @@ function renderMethod(){
 }
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('#drawer').hidden)closeHorse();else if(!$('#menu').hidden)closeMenu()});
 document.querySelector('.dback')?.addEventListener('click',()=>closeHorse());
+
+/* ---- 右下の目次：今のページの見出しを集めて、押すとその場所へ移る ---- */
+function tocItems(){
+ const out=[];
+ document.querySelectorAll('#main section, #main aside.calc').forEach((s,i)=>{
+  const h=s.querySelector(':scope > h3, :scope > div > h3, :scope h3');if(!h||s.closest('.drawer'))return;
+  if(out.some(o=>o.el.contains(s)&&o.el!==s&&o.h===h))return;
+  if(!s.id)s.id='sec'+i;
+  const lab=(s.id==='s-result'?'結果':h.textContent).trim().replace(/（.*$/,'');
+  if(!out.some(o=>o.h===h))out.push({el:s,h,lab});
+ });
+ return out;
+}
+function closeToc(){const t=$('#toc'),f=$('#fab');if(!t||t.hidden)return;t.hidden=true;f.setAttribute('aria-expanded','false')}
+function openToc(){
+ const t=$('#toc'),f=$('#fab'),it=tocItems();
+ t.innerHTML='<div class="tt">このページの項目</div>'+(it.length?it.map(o=>`<a href="#${o.el.id}" data-to="${o.el.id}">${esc(o.lab)}</a>`).join(''):'<div class="tt">項目はありません</div>')+'<a href="#" data-to="top">ページの先頭へ</a>';
+ t.hidden=false;f.setAttribute('aria-expanded','true');t.querySelector('a')?.focus();
+ t.querySelectorAll('a').forEach(a=>a.onclick=e=>{e.preventDefault();closeToc();const id=a.dataset.to;
+  if(id==='top'){window.scrollTo({top:0,behavior:'smooth'});return}
+  const el=document.getElementById(id);if(!el)return;const hd=document.querySelector('header');const off=(hd&&getComputedStyle(hd).position.match(/sticky|fixed/)?hd.offsetHeight:0)+8;
+  window.scrollTo({top:el.getBoundingClientRect().top+scrollY-off,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  const h=el.querySelector('h3');if(h){h.setAttribute('tabindex','-1');h.focus({preventScroll:true})}});
+}
+(()=>{const f=document.getElementById('fab');if(!f)return;f.onclick=e=>{e.stopPropagation();$('#toc').hidden?openToc():closeToc()};
+ document.addEventListener('click',e=>{if(!e.target.closest('#toc,#fab'))closeToc()});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#toc').hidden){closeToc();f.focus()}});})();
 window.addEventListener('hashchange',()=>{if(W&&W.page)return;const s=location.hash.slice(1);if(W&&(s==='record'||(s!==R?.slug&&W.races.some(r=>r.slug===s))))select(s,true)});
 load();
 }
