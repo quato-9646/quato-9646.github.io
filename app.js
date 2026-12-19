@@ -375,24 +375,34 @@ function volBox(r){const d=VOLD[r.vol.cat];const b=W.vol_bt?.by_kind;const hr=k=
 let recF='g';
 function renderRecord(){
  const all=W.record.races,isG=x=>/G/.test(x.grade||''),hasG=all.some(isG),hasL=all.some(x=>!isG(x));if(!hasG)recF='all';
- const rs=recF==='g'?all.filter(isG):all,KL=Object.fromEntries(KINDS.map(([k,l])=>[k,l.replace('<wbr>','')]));
+ const rsF=recF==='g'?all.filter(isG):all,days=[...new Set(rsF.map(x=>x.date))].sort().reverse();if(recD&&!days.includes(recD))recD='';
+ const rs=recD?rsF.filter(x=>x.date===recD):rsF,KL=Object.fromEntries(KINDS.map(([k,l])=>[k,l.replace('<wbr>','')]));
  const agg={};rs.forEach(x=>Object.entries(x.kinds).forEach(([k,[i,r]])=>{const a=agg[k]??={n:0,hit:0,inv:0,ret:0};if(i>0){a.n++;a.inv+=i;a.ret+=r;if(r>0)a.hit++}}));
  const hon=rs.filter(x=>x.honmei.rank!=null),w=hon.filter(x=>x.honmei.rank===1).length,t3=hon.filter(x=>x.honmei.rank<=3).length;
  const byv={};rs.forEach(x=>{const a=byv[x.vol]??={n:0,t3:0,trio:0};a.n++;if(x.honmei.rank&&x.honmei.rank<=3)a.t3++;if(x.kinds.trio10?.[1]>0)a.trio++});
  const yen2=v=>v.toLocaleString()+'円';
- $('#main').innerHTML=`<div class="head"><h1>これまでの成績</h1><div class="facts"><span><small>対象</small>${esc(rs[0].date.slice(0,4)+'/'+rs[0].date.slice(4,6)*1+'/'+rs[0].date.slice(6)*1)}〜${esc(rs.at(-1).date.slice(4,6)*1+'/'+rs.at(-1).date.slice(6)*1)}</span><span><small>レース数</small><span class="n">${rs.length}</span></span></div>
- ${hasG&&hasL?`<div class="tog recf" role="group" aria-label="対象"><button data-rf="g" aria-pressed="${recF==='g'}">重賞</button><button data-rf="all" aria-pressed="${recF==='all'}">全レース</button></div>`:''}
+ $('#main').innerHTML=`<div class="head"><h1>${recD?esc(dlab(recD))+'の成績':'これまでの成績'}</h1><div class="facts"><span><small>対象</small>${esc(rs[0].date.slice(0,4)+'/'+rs[0].date.slice(4,6)*1+'/'+rs[0].date.slice(6)*1)}〜${esc(rs.at(-1).date.slice(4,6)*1+'/'+rs.at(-1).date.slice(6)*1)}</span><span><small>レース数</small><span class="n">${rs.length}</span></span></div>
+ <div class="recctl">${hasG&&hasL?`<div class="tog recf" role="group" aria-label="対象"><button data-rf="g" aria-pressed="${recF==='g'}">重賞</button><button data-rf="all" aria-pressed="${recF==='all'}">全レース</button></div>`:''}
+ <label class="recday"><span>期間</span><select id="recday"><option value="">これまでの合計</option>${days.map(d=>`<option value="${d}"${d===recD?' selected':''}>${dlab(d)}</option>`).join('')}</select></label></div>
  <p class="note">サイトに出した予想（発走前の最後のオッズでの総合勝率）を、実際の結果と払戻で答え合わせした仮想の成績です。実際の馬券は買っていません。レースの数がまだ少ないうちは、運による上下がとても大きいことに注意してください。</p></div>
  <section><h3>${icon('rec')}勝率1位（◎）の成績</h3><div class="facts"><span><small>1着</small><span class="n">${w}/${hon.length}</span>（${pct(w/Math.max(hon.length,1),0)}）</span><span><small>3着以内</small><span class="n">${t3}/${hon.length}</span>（${pct(t3/Math.max(hon.length,1),0)}）</span></div>
  <p class="note">参考：過去の検証での目安は、重賞で1着が約28%・3着以内が約59%、全レースで1着が約33%・3着以内が約66%です。</p></section>
  <section><h3>${icon('calc')}おすすめの買い方の成績（1レース1,000円、3連単30点は3,000円）</h3><div class="tbl-scroll"><table class="mini recsum"><thead><tr><th>買い方</th><th class="r">レース</th><th class="r">的中</th><th class="r">的中率</th><th class="r">購入</th><th class="r">払戻</th><th class="r">回収率</th><th class="r">過去の検証の的中率</th></tr></thead><tbody>
  ${REC_ORDER.filter(k=>agg[k]).map(k=>{const a=agg[k];return `<tr><td>${KL[k]}</td><td class="r n">${a.n}</td><td class="r n">${a.hit}</td><td class="r n"><b>${pct(a.hit/Math.max(a.n,1),0)}</b></td><td class="r n">${yen2(a.inv)}</td><td class="r n">${yen2(a.ret)}</td><td class="r n"><b>${pct(a.ret/Math.max(a.inv,1),0)}</b></td><td class="r n">${W.plan_bt2?.[k]?pct(W.plan_bt2[k].hit_rate,0):'–'}</td></tr>`}).join('')}</tbody></table></div>
  <p class="note">「レース」は買い目を出したレースの数です（配当が低すぎて見送ったレースは入れていません）。</p></section>
+ ${recD?'':`<section><h3>${icon('hist')}日ごとの成績</h3><div class="tbl-scroll"><table class="mini recsum byday"><thead><tr><th>日付</th><th class="r">レース</th><th class="r">◎1着</th>${REC_ORDER.map(k=>`<th class="r">${KL[k].replace('フォーメーション','F')}</th>`).join('')}</tr></thead><tbody>
+ ${days.map(d=>{const xs=rsF.filter(x=>x.date===d),h=xs.filter(x=>x.honmei.rank!=null),hw=h.filter(x=>x.honmei.rank===1).length;
+  return `<tr><td><button class="dlink" data-day="${d}">${dlab(d)}</button></td><td class="r n">${xs.length}</td><td class="r n">${hw}/${h.length}</td>${REC_ORDER.map(k=>{let n=0,hit=0,inv=0,ret=0;xs.forEach(x=>{const v=x.kinds[k];if(v&&v[0]>0){n++;inv+=v[0];ret+=v[1];if(v[1]>0)hit++}});
+   return `<td class="r n">${n?`<b class="${ret>=inv?'ok':''}">${pct(ret/inv,0)}</b><br><small>${hit}/${n}的中</small>`:'–'}</td>`}).join('')}</tr>`}).join('')}</tbody></table></div>
+ <p class="note">上の数字は回収率、下は的中したレース数／買ったレース数です。日付を押すと、その日だけの成績を表示します。</p></section>`}
  <section><h3>${icon('gate')}レースの見立てごと</h3><div class="tbl-scroll"><table class="mini"><thead><tr><th>見立て</th><th class="r">レース</th><th class="r">◎が3着以内</th><th class="r">3連複10点の的中</th></tr></thead><tbody>${['hard','mid','rough'].filter(v=>byv[v]).map(v=>`<tr><td>${VOLD[v].lab}</td><td class="r n">${byv[v].n}</td><td class="r n">${byv[v].t3}</td><td class="r n">${byv[v].trio}</td></tr>`).join('')}</tbody></table></div></section>
  <section><h3>${icon('list')}レースごとの結果</h3><div class="tbl-scroll"><table class="mini recsum"><thead><tr><th>日付</th><th>レース</th><th>見立て</th><th>◎</th><th>1〜3着（人気）</th><th class="r">3連複</th>${REC_ORDER.map(k=>`<th class="r">${KL[k].replace('フォーメーション','F')}</th>`).join('')}</tr></thead><tbody>
  ${[...rs].reverse().map(x=>`<tr><td class="n">${esc(x.date.slice(4,6)*1+'/'+x.date.slice(6)*1)}</td><td>${esc(x.name)} <span class="gr ${esc(x.grade)}">${esc(x.grade)}</span>${x.ai_only?'<br><small class="ng">AI勝率だけの予想</small>':''}</td><td>${esc(VOLD[x.vol]?.lab||'–')}</td><td>${esc(x.honmei.num)} ${esc(x.honmei.name)} <b>${x.honmei.rank??'–'}着</b></td><td>${x.top3.map(t=>`${t[0]} ${esc(t[1])}（${t[2]}）`).join('<br>')}</td><td class="r n">${yen2(x.trio_pay)}</td>${REC_ORDER.map(k=>{const v=x.kinds[k];return `<td class="r n">${!v||!v[0]?'<span class="ng">見送り</span>':v[1]>0?`<span class="ok">+${(v[1]-v[0]).toLocaleString()}</span>`:'<span class="ng">はずれ</span>'}</td>`}).join('')}</tr>`).join('')}</tbody></table></div></section>`;
  $('#main').querySelectorAll('[data-rf]').forEach(b=>b.onclick=()=>{recF=b.dataset.rf;renderRecord()});
+ const sel=$('#recday');if(sel)sel.onchange=()=>{recD=sel.value;renderRecord();$('#recday')?.focus()};
+ $('#main').querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{recD=b.dataset.day;renderRecord();window.scrollTo({top:0})});
 }
+let recD='';const dlab=d=>`${d.slice(4,6)*1}/${d.slice(6)*1}（${'日月火水木金土'[new Date(+d.slice(0,4),d.slice(4,6)-1,+d.slice(6)).getDay()]}）`;
 const REC_ORDER=['tanpuku','wide3','quin3','trio10','trioform','trif30'];
 /* ---- レース結果 ---- */
 function payOf(t,ks){const P=R.result.pay[t];if(!P)return 0;const nums=ks.map(i=>R.horses[i]?.num);const key=ORD(t)?nums.join('-'):[...nums].sort((a,b)=>a-b).join('-');

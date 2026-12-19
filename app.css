@@ -327,3 +327,9 @@ tr.off td{color:var(--sub)}.neg{color:var(--ink);text-decoration:underline;text-
 body.lock .fab,body.lock .toc{display:none}
 main{padding-bottom:80px}
 @media print{.fab,.toc{display:none}}
+.recctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:6px 0 4px}
+.recday{display:inline-flex;align-items:center;gap:8px;font-size:14px}
+.recday span{color:var(--sub)}
+.recday select{min-height:40px;padding:6px 10px;border:1.5px solid var(--strong);border-radius:8px;background:var(--bg);color:inherit;font-size:15px}
+.byday td small{color:var(--sub);font-size:11px}
+.dlink{background:none;border:0;padding:4px 0;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;white-space:nowrap}
