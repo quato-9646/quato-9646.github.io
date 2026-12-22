@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>よりあい五七五｜見知らぬ誰かの句と即興俳句</title>
+<meta name="description" content="自分の五音か七音に、ほかの人の句がくっつく即興俳句あそび。">
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7614859276901999" crossorigin="anonymous"></script>
+<link href="https://fonts.googleapis.com/css2?family=Yuji+Syuku&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--ai:#1f3a5f;--kami:#fbfbf7;--sumi:#171717;--shu:#d9381e;--ki:#f2c94c}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--ai);color:var(--kami);font:15px/1.8 "Zen Kaku Gothic New",sans-serif}
+main{max-width:860px;margin:0 auto;padding:20px 18px 60px}
+h1{font:400 30px "Yuji Syuku",serif;border-bottom:3px double var(--kami);padding-bottom:6px}
+h1 small{display:block;font:13px "Zen Kaku Gothic New",sans-serif;opacity:.8}
+.wall{display:flex;flex-direction:row-reverse;justify-content:center;align-items:flex-start;gap:4%;padding:38px 0 16px;min-height:430px}
+.tan{position:relative;background:var(--kami);color:var(--sumi);width:27%;max-width:104px;height:350px;box-shadow:5px 6px 0 #0005;display:flex;flex-direction:column;align-items:center;padding:24px 0 12px}
+.tan::before{content:"";position:absolute;top:-8px;width:16px;height:16px;border-radius:50%;background:var(--ki);box-shadow:2px 3px 0 #0005}
+.tan:nth-child(1){transform:rotate(1.6deg)}
+.tan:nth-child(2){transform:rotate(-.8deg);margin-top:30px}
+.tan:nth-child(3){transform:rotate(1deg);margin-top:12px}
+.ku{writing-mode:vertical-rl;font:400 clamp(26px,8vw,38px)/1.2 "Yuji Syuku",serif;letter-spacing:.06em;flex:1;white-space:nowrap}
+.who{font-size:11px;border-top:1px solid #999;width:70%;text-align:center}
+.mine .who{color:var(--shu);border-color:var(--shu);font-weight:700}
+form{border-top:1px solid #fff6;padding-top:18px}
+fieldset{border:0;display:flex;margin-bottom:14px}
+fieldset label{flex:1;text-align:center;border:1px solid var(--kami);margin-right:-1px;padding:8px 0;cursor:pointer}
+fieldset input{position:absolute;opacity:0}
+fieldset label:has(:checked){background:var(--kami);color:var(--sumi);font-weight:700}
+fieldset label:has(:focus-visible){outline:3px solid var(--ki)}
+input[type=text]{width:100%;background:transparent;border:0;border-bottom:3px solid var(--kami);color:var(--kami);font:400 28px "Yuji Syuku",serif;padding:4px 2px;border-radius:0}
+input::placeholder{color:#fff6}
+#msg{min-height:1.8em;color:var(--ki);font-size:13px}
+button{font:700 16px "Zen Kaku Gothic New",sans-serif;cursor:pointer;padding:12px 22px;border:0;background:var(--shu);color:#fff;box-shadow:4px 4px 0 #0005}
+button.sub{background:none;border:1px solid var(--kami);box-shadow:none;margin-left:10px}
+button:disabled{opacity:.4;cursor:default}
+.note{font-size:12px;opacity:.75;margin-top:10px}
+.ad{margin-top:70px;border-top:1px solid #fff4;padding-top:8px;font-size:11px}
+details{margin-top:30px;font-size:13px}
+a{color:var(--ki)}
+</style>
+</head>
+<body>
+<main>
+<h1>よりあい五七五<small>あなたの一句に、よその誰かの句がくっつく</small></h1>
+
+<div class="wall" aria-live="polite">
+  <div class="tan" id="t0"><div class="ku">ふるふとん</div><div class="who">見本</div></div>
+  <div class="tan" id="t1"><div class="ku">ねこがしずかに</div><div class="who">見本</div></div>
+  <div class="tan" id="t2"><div class="ku">しめだされ</div><div class="who">見本</div></div>
+</div>
+
+<form id="f">
+  <fieldset>
+    <label><input type="radio" name="p" value="0" checked>上の五</label>
+    <label><input type="radio" name="p" value="1">中の七</label>
+    <label><input type="radio" name="p" value="2">下の五</label>
+  </fieldset>
+  <input type="text" id="in" maxlength="12" autocomplete="off" placeholder="ひらがなで" aria-label="あなたの句（ひらがな）">
+  <p id="msg"></p>
+  <button id="go" disabled>詠む</button>
+  <button type="button" class="sub" id="again" disabled>相手を替える</button>
+  <button type="button" class="sub" id="share" hidden>Xに貼る</button>
+  <p class="note">字余り・字足らずは1音まで。「ゃゅょ」などの小さい字は数えず、「っ」「ん」「ー」は1音です。<br>みんなの句への追加は1人1時間に1回です。追加した句は、他の人の画面にも出ます。名前や連絡先は書かないでください。</p>
+</form>
+
+<div class="ad">広告
+  <!-- AdSenseで作った広告ユニットのコードをここに貼る -->
+</div>
+
+<details><summary>この場所について・プライバシー</summary>
+<p>登録なしで遊べます。入力された句は保存して公開します。不適切な句は後から削除します。「見本」は作者が用意した句です。</p>
+<p>当サイトはGoogle AdSenseを利用しています。Googleなどの第三者配信事業者は、Cookieを使って過去のアクセス情報に基づく広告を配信します。<a href="https://adssettings.google.com/">広告設定</a>でパーソナライズ広告を無効にできます。</p>
+</details>
+</main>
+
+<script>
+// Apps Script のウェブアプリURL（空のままなら見本の句だけで遊べる）
+const API_URL = "";
+
+const pool = [
+ ["ふるふとん","あさのえき","かみなりや","ゆうやけに","れいぞうこ","はつゆきや","じてんしゃの"],
+ ["ねこがしずかに","かえりみちでは","ははのこえする","だれもしらない","すこしわらって","ぽけっとのなか","まだねむそうな"],
+ ["しめだされ","ひとやすみ","なくしもの","はるをまつ","またあした","からっぽだ","みずのおと"]
+].map(a => a.map(t => ({t, who:"見本"})));
+
+// 受け付けない句なら理由を返す（index.htmlとCode.gsで同じもの）
+const NG = /うんこ|うんち|ちんこ|ちんちん|ちんぽ|まんこ|おっぱい|せっくす|きんたま|きちがい|ぶっころ|ころすぞ|ころしてやる|しねよ|^しね$|しんでしまえ|じさつ|くそが|くそやろ|^くそ|ばかやろ|ばーか|^ばか$|ごみくず|れいぷ|ちかん/;
+function reject(s) {
+  if (!/^[ぁ-ゖー]{1,12}$/.test(s)) return "ひらがなだけで入力してください";
+  if (NG.test(s)) return "その言葉は使えません";
+  const gojuon = "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん";
+  const inOrder = [...s].some((_, i) => i + 4 <= s.length && gojuon.includes(s.slice(i, i + 4)));
+  if (inOrder || /(.)\1\1/.test(s) || /(.{2,4})\1\1/.test(s) ||
+      /^[っんーゃゅょぁぃぅぇぉゎを]|っっ|んん|ーー/.test(s) ||
+      /(^|[^きぎしじちぢにひびぴみりてでふ])[ゃゅょ]/.test(s))
+    return "言葉として読めるように入力してください";
+  return "";
+}
+
+const HOUR = 3600000;
+const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return null; };
+let uid = store("uid") || Date.now().toString(36) + Math.random().toString(36).slice(2);
+store("uid", uid);
+let last = +store("last") || 0;
+
+async function add(ku) {
+  if (!API_URL) return;
+  const wait = Math.ceil((last + HOUR - Date.now()) / 60000);
+  if (wait > 0) { $("msg").textContent = `みんなの句への追加は1時間に1回です（あと${wait}分）`; return; }
+  last = Date.now();
+  try {
+    const r = await (await fetch(API_URL, {method:"POST", body:JSON.stringify({...ku, uid})})).json();
+    if (r === "ok") { store("last", last); $("msg").textContent = "投句を受け付けました"; return; }
+    $("msg").textContent = r === "wait" ? "みんなの句への追加は1時間に1回です" : "この句は追加されませんでした";
+  } catch (e) { $("msg").textContent = "送信できませんでした"; }
+  last = +store("last") || 0;
+}
+
+const size = p => p === 1 ? 7 : 5;
+const count = s => [...s].filter(c => !"ぁぃぅぇぉゃゅょゎ".includes(c)).length;
+const $ = id => document.getElementById(id);
+const pos = () => +document.querySelector("[name=p]:checked").value;
+let mine = null;
+
+function check(){
+  const s = $("in").value.trim(), n = size(pos()), c = count(s);
+  let m = "", ok = false;
+  if (s) {
+    const why = reject(s);
+    if (why) m = why;
+    else if (Math.abs(c - n) > 1) m = `いま${c}音。${n-1}〜${n+1}音にしてください`;
+    else { ok = true; m = `${c}音` + (c > n ? "（字余り）" : c < n ? "（字足らず）" : ""); }
+  }
+  $("msg").textContent = m;
+  $("go").disabled = !ok;
+}
+$("f").addEventListener("input", check);
+
+function show(i, item, isMine){
+  const el = $("t"+i), ku = el.querySelector(".ku");
+  el.classList.toggle("mine", isMine);
+  ku.textContent = item.t;
+  ku.style.fontSize = item.t.length > 8 ? "25px" : "";
+  el.querySelector(".who").textContent = item.who;
+  if (el.animate && !matchMedia("(prefers-reduced-motion:reduce)").matches)
+    el.animate([{translate:"0 -22px",opacity:0},{translate:"0 0",opacity:1}],{duration:260,delay:i*140,fill:"backwards"});
+}
+function compose(){
+  for (let i = 0; i < 3; i++) {
+    if (i === mine.p) { show(i, {t:mine.t, who:"あなた"}, true); continue; }
+    const others = pool[i].filter(x => x.t !== mine.t);
+    const real = others.filter(x => x.who !== "見本");
+    const from = real.length >= 5 ? real : others;
+    show(i, from[Math.random()*from.length|0], false);
+  }
+}
+$("f").addEventListener("submit", e => {
+  e.preventDefault(); check(); if ($("go").disabled) return;
+  mine = {p:pos(), t:$("in").value.trim()};
+  compose();
+  $("again").disabled = false; $("share").hidden = false;
+  add(mine);
+});
+$("again").onclick = compose;
+$("share").onclick = () => {
+  const ku = [0,1,2].map(i => $("t"+i).querySelector(".ku").textContent).join("　");
+  open("https://twitter.com/intent/tweet?text=" + encodeURIComponent(ku + "\n#よりあい五七五\n" + location.href.split("#")[0]));
+};
+if (API_URL) fetch(API_URL).then(r => r.json()).then(list => {
+  for (const {p,t} of list) if (pool[p]) pool[p].push({t, who:"よその人"});
+}).catch(()=>{});
+</script>
+</body>
+</html>
