@@ -149,6 +149,11 @@ function renderMain(){
    <div class="legend"><span><i style="box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--strong)"></i>総合勝率の上位3頭</span><span><i></i>丸の色は枠の色</span><span><i class="dash"></i>近走の通過順なし（位置は推定）</span></div>
   </div></div>
  </section>
+ ${r.training?`<section id="s-train"><h3>${icon('style')}追い切りタイム（参考）</h3>
+  <p class="lead">${esc(r.training.src)}の主な馬のタイムです（秒、6F＝ゴールまで1200m、1F＝最後の200m）。コースが違う馬どうし（栗東CWと美浦Dなど）は、そのまま比べられません。<b>予想の勝率には入れていません。</b>記録がたまったら、当たりやすさとの関係を確かめます。</p>
+  <div class="tbl-scroll"><table class="mini"><thead><tr><th>馬番</th><th>馬名</th>${r.training.rows.some(x=>x.course)?'<th>コース</th>':''}${r.training.rows.some(x=>x.fin)?'<th class="r">最終 6F</th><th class="r">最終 1F</th>':''}<th class="r">1週前 6F</th><th class="r">1週前 1F</th></tr></thead><tbody>
+  ${r.training.rows.map(x=>`<tr><td class="n">${x.num??'–'}</td><td style="white-space:nowrap">${esc(x.name)}${x.num==null?' <small>（出走せず）</small>':''}</td>${r.training.rows.some(y=>y.course)?`<td style="white-space:nowrap">${esc(x.course||'–')}</td>`:''}${r.training.rows.some(y=>y.fin)?`<td class="r n">${x.fin?x.fin['6F'].toFixed(1):'–'}</td><td class="r n">${x.fin?x.fin['1F'].toFixed(1):'–'}</td>`:''}<td class="r n">${x.w1?x.w1['6F'].toFixed(1):'–'}</td><td class="r n">${x.w1?x.w1['1F'].toFixed(1):'–'}</td></tr>`).join('')}
+  </tbody></table></div></section>`:''}
  ${r.light?'':`<section id="s-scn"><h3>${icon('style')}ペース別の勝率</h3>
   <p class="lead">ペースがハイ・ミドル・スローになった場合に、各馬の勝率がどう変わるかの試算です（％は元の勝率からの増減の割合）。過去の重賞で「ペース×脚質」ごとの3着内率の差を使って、勝率を補正しました。上の予報の確率で3つを平均すると、ほぼ元のAI勝率に戻ります。</p>
   <div class="tbl-scroll"><table class="scn" id="scn"></table></div></section>`}
