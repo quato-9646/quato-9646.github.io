@@ -420,7 +420,7 @@ function renderResult(){
  const PAYN=[['win','単勝'],['place','複勝'],['wakuren','枠連'],['quin','馬連'],['wide','ワイド'],['exacta','馬単'],['trio','3連複'],['trif','3連単']];
  const pays=PAYN.filter(([k])=>res.pay[k]).map(([k,l])=>res.pay[k].map(([n,y],j)=>`<dt>${j?'':l}</dt><dd class="n">${n.join(ORD(k)?'→':'-')}</dd><dd class="y">${y.toLocaleString()}円</dd>`).join('')).join('');
  const B=1000;let sumI=0,sumR=0;
- const prow=KINDS.map(([k,l])=>{const pl=buildPlan(k,B),inv=pl.bets.reduce((a,b)=>a+b.amt,0);
+ const prow=KINDS.map(([k,l])=>{const pl=k==='trif30'?buildPlan(k,3000,true):buildPlan(k,B),inv=pl.bets.reduce((a,b)=>a+b.amt,0);
   const hit=pl.bets.filter(b=>payOf(b.t,String(b.k).split(/[->]/).map(Number))>0),ret=hit.reduce((a,b)=>a+b.amt/100*payOf(b.t,String(b.k).split(/[->]/).map(Number)),0);
   sumI+=inv;sumR+=ret;
   return `<tr><td>${l.replace('<wbr>','')}</td><td>${inv?`<span class="hitb ${ret>0?'on':''}">${ret>0?'的中':'はずれ'}</span>`:'<span class="note" style="margin:0">見送り</span>'}</td><td class="r n">${inv?inv.toLocaleString():'–'}</td><td class="r n">${inv?Math.round(ret).toLocaleString():'–'}</td><td class="r n"><b>${inv?((ret-inv>=0?'+':'')+Math.round(ret-inv).toLocaleString()):'–'}</b></td></tr>`}).join('');
@@ -428,7 +428,7 @@ function renderResult(){
  <p class="lead">JRA公式の結果です（${esc(res.fetched)}取得）。${res.cond?`馬場は${esc(res.cond)}、`:''}${res.pace?`ペースは${{H:'ハイ',M:'ミドル',S:'スロー'}[res.pace]}でした。`:''}予想順位は、発走前の勝率（総合勝率）の順位です。</p>
  <div class="rs-grid"><div><h4>着順</h4><div class="tbl-scroll"><table class="mini rs"><thead><tr><th>着</th><th>馬番</th><th>馬名</th><th class="r">人気</th><th class="r">予想順位</th><th class="r">タイム・着差</th><th class="r">上がり</th><th>通過</th></tr></thead><tbody>${rows}</tbody></table></div></div>
  <div><h4>払戻金（100円あたり）</h4><dl class="pays">${pays}</dl></div></div>
- <h4 style="margin-top:20px">おすすめの買い方の結果（1レース1,000円）</h4>
+ <h4 style="margin-top:20px">おすすめの買い方の結果（1レース1,000円。3連単フォーメーション30点は、30点すべてを100円ずつ買った3,000円で計算）</h4>
  <div class="tbl-scroll"><table class="mini"><thead><tr><th>買い方</th><th>結果</th><th class="r">購入</th><th class="r">払戻</th><th class="r">収支</th></tr></thead><tbody>${prow}</tbody></table></div>
  <p class="note">発走前の最後のオッズで組んだおすすめの買い目を、実際の払戻で計算した仮想の結果です。実際の馬券は買っていません。</p>`;
 }
@@ -456,7 +456,7 @@ function allocate(odds,budget,margin,prio){
  return odds.map(()=>0)}
 const MARGIN=src=>src==='実'?0.95:0.8;
 const uk=a=>[...a].sort((x,y)=>x-y).join('-'),ok_=a=>a.join('>');
-function buildPlan(kind,budget){
+function buildPlan(kind,budget,flat){
  const{axis:a,anas}=pickPlan(),hs=R.horses,others=[...hs.keys()].filter(i=>i!==a),ana=anas[0],hi=hs.findIndex(h=>R.hole_num!=null&&h.num===R.hole_num),hole=hi>=0&&hi!==a?hi:null;
  const by=f=>[...others].sort((x,y)=>f(y)-f(x));
  const withAna=ps=>ps.slice(0,4).concat([ana!=null&&!ps.slice(0,4).includes(ana)?ana:ps[4]]);
@@ -470,7 +470,7 @@ function buildPlan(kind,budget){
  else if(kind==='trif30'){const ps=by(j=>pOf('wide',uk([a,j])));const s1=[a,ps[0]],s2=[a,ps[0],ps[1],ps[2]];let s3=[a,...ps.slice(0,6)];if(hole!=null&&!s3.includes(hole)){s3=s3.slice(0,-1).concat([hole]);uana=hole}
   rows=[s1,s2,s3];for(const x of s1)for(const y of s2){if(y===x)continue;for(const z of s3){if(z===x||z===y)continue;bets.push(['trif',ok_([x,y,z])])}}}
  const od=bets.map(([t,k])=>oddsFor(t,k)),pr=kind==='tanpuku'?[1,2]:bets.map(([t,k])=>pOf(t,k));
- const amt=allocate(od.map(o=>o.o),budget,od.map(o=>MARGIN(o.src)),pr);
+ const amt=flat?bets.map(()=>100):allocate(od.map(o=>o.o),budget,od.map(o=>MARGIN(o.src)),pr);  // flat: 全部の組み合わせを100円ずつ（結果の計算用）
  const kept=bets.map(([t,k],i)=>({t,k,amt:amt[i],o:od[i].o,src:od[i].src,ana:uana!=null&&String(k).split(/[->]/).map(Number).includes(uana)})).filter(x=>x.amt>0);
  return{axis:a,ana,uana,bets:kept,all:bets.length,rows}}
 function hitOf(x,top){const ks=String(x.k).split(/[->]/).map(Number);const[a,b,c]=top;
