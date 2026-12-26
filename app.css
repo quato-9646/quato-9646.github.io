@@ -267,6 +267,7 @@ body.lock{overflow:hidden}
 tr.off td{color:var(--sub)}.neg{color:var(--ink);text-decoration:underline;text-decoration-style:wavy;text-underline-offset:3px}
 .kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1.5px solid var(--strong);border-radius:6px;overflow:hidden;margin-top:10px}
 .kinds button{background:none;border:0;border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);min-height:44px;font-size:13px;cursor:pointer;padding:6px 4px}
+.kinds button:disabled{opacity:.45;cursor:default}
 .kinds button[aria-pressed=true]{background:var(--strong);color:var(--inv);font-weight:700}
 .kinds .hr{display:block;font-size:11px;font-weight:400;opacity:.8}
 .k2.two{grid-template-columns:1fr 1fr}

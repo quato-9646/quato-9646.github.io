@@ -392,7 +392,7 @@ function renderRecord(){
  <p class="note">サイトに出した予想（発走前の最後のオッズでの総合勝率）を、実際の結果と払戻で答え合わせした仮想の成績です。実際の馬券は買っていません。レースの数がまだ少ないうちは、運による上下がとても大きいことに注意してください。</p></div>
  <section><h3>${icon('rec')}勝率1位（◎）の成績</h3><div class="facts"><span><small>1着</small><span class="n">${w}/${hon.length}</span>（${pct(w/Math.max(hon.length,1),0)}）</span><span><small>3着以内</small><span class="n">${t3}/${hon.length}</span>（${pct(t3/Math.max(hon.length,1),0)}）</span></div>
  <p class="note">参考：過去の検証での目安は、重賞で1着が約28%・3着以内が約59%、全レースで1着が約33%・3着以内が約66%です。</p></section>
- <section><h3>${icon('calc')}おすすめの買い方の成績（1レース1,000円、3連単30点は3,000円）</h3><div class="tbl-scroll"><table class="mini recsum"><thead><tr><th>買い方</th><th class="r">レース</th><th class="r">的中</th><th class="r">的中率</th><th class="r">購入</th><th class="r">払戻</th><th class="r">回収率</th><th class="r">過去の検証の的中率</th></tr></thead><tbody>
+ <section><h3>${icon('calc')}おすすめの買い方の成績（1レース1,000円、3連単30点は3,000円、2軸3連単流しは2,000円）</h3><div class="tbl-scroll"><table class="mini recsum"><thead><tr><th>買い方</th><th class="r">レース</th><th class="r">的中</th><th class="r">的中率</th><th class="r">購入</th><th class="r">払戻</th><th class="r">回収率</th><th class="r">過去の検証の的中率</th></tr></thead><tbody>
  ${REC_ORDER.filter(k=>agg[k]).map(k=>{const a=agg[k];return `<tr><td>${KL[k]}</td><td class="r n">${a.n}</td><td class="r n">${a.hit}</td><td class="r n"><b>${pct(a.hit/Math.max(a.n,1),0)}</b></td><td class="r n">${yen2(a.inv)}</td><td class="r n">${yen2(a.ret)}</td><td class="r n"><b>${pct(a.ret/Math.max(a.inv,1),0)}</b></td><td class="r n">${W.plan_bt2?.[k]?pct(W.plan_bt2[k].hit_rate,0):'–'}</td></tr>`}).join('')}</tbody></table></div>
  <p class="note">「レース」は買い目を出したレースの数です（配当が低すぎて見送ったレースは入れていません）。</p></section>
  ${recD?'':`<section><h3>${icon('hist')}日ごとの成績</h3><div class="tbl-scroll"><table class="mini recsum byday"><thead><tr><th>日付</th><th class="r">レース</th><th class="r">◎1着</th>${REC_ORDER.map(k=>`<th class="r">${KL[k].replace('フォーメーション','F')}</th>`).join('')}</tr></thead><tbody>
@@ -408,7 +408,7 @@ function renderRecord(){
  $('#main').querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{recD=b.dataset.day;renderRecord();window.scrollTo({top:0})});
 }
 let recD='';const dlab=d=>`${d.slice(4,6)*1}/${d.slice(6)*1}（${'日月火水木金土'[new Date(+d.slice(0,4),d.slice(4,6)-1,+d.slice(6)).getDay()]}）`;
-const REC_ORDER=['tanpuku','wide3','quin3','trio10','trioform','trif30'];
+const REC_ORDER=['tanpuku','wide3','quin3','trio10','trioform','trif30','trio2ax','trif2ax'];
 /* ---- レース結果 ---- */
 function payOf(t,ks){const P=R.result.pay[t];if(!P)return 0;const nums=ks.map(i=>R.horses[i]?.num);const key=ORD(t)?nums.join('-'):[...nums].sort((a,b)=>a-b).join('-');
  const m=P.find(([n])=>(ORD(t)?n.join('-'):[...n].sort((a,b)=>a-b).join('-'))===key);return m?m[1]:0}
@@ -433,9 +433,11 @@ function renderResult(){
  <p class="note">発走前の最後のオッズで組んだおすすめの買い目を、実際の払戻で計算した仮想の結果です。実際の馬券は買っていません。</p>`;
 }
 /* ---- おすすめの買い方（当たりやすさ重視＋少しだけ穴馬） ---- */
-const HOLEK=new Set(['tanpuku','trio10','trioform','trif30']);
-const KINDS=[['tanpuku','単勝・複勝'],['wide3','ワイド3点'],['trio10','3連複10点'],['trioform','3連複フォーメ<wbr>ーション9点'],['quin3','馬連3点'],['exacta5','馬単5点'],['trif30','3連単フォーメ<wbr>ーション30点']];
-const KINDD={tanpuku:'軸1頭の単勝と、穴馬（☆）の複勝。☆は6番人気以下でAIが3着以内に来る確率がいちばん高いと見た馬で、その確率が高いレース（およそ4レースに1レース）だけに付きます。☆がいないレースは軸の複勝です。',wide3:'軸から相手3頭へのワイド（1頭軸流し）。軸が3着以内で、相手のどれかも3着以内なら当たり。',quin3:'軸から相手3頭への馬連（1頭軸流し）。軸と相手で1・2着。',exacta5:'軸を1着に固定し、2着に相手5頭（1着固定流し）。',trio10:'軸から相手5頭への3連複（1頭軸流し・10点）。相手は当たりやすい4頭と、穴を1頭。穴は☆（6番人気以下で3着以内に来る確率がいちばん高い馬）です。☆がいないレースは、人気のわりにAIの評価が高い馬を入れます。',trioform:'3連複フォーメーション（1列目：軸、2列目：相手3頭、3列目：相手4頭＋穴1頭、9点）。穴は☆（6番人気以下で3着以内に来る確率がいちばん高い馬）です。',trif30:'3連単フォーメーション（1着2頭×2着4頭×3着7頭、30点）。☆がいるレースは、3着の列の最後を☆にします。当たりにくい券種なので、予算に余裕があるときだけにしてください。'};
+const HOLEK=new Set(['tanpuku','trio10','trioform','trif30','trio2ax','trif2ax']);
+const AX2K=new Set(['trio2ax','trif2ax']),AX2_TH=0.35;  // 自信の2頭：AIが2頭そろって3着以内に来る確率35%以上（およそ7レースに1レース）
+function ax2ok(){const hs=R.horses;if(!R._P||hs.length<4)return false;const s=[...hs.keys()].sort((x,y)=>R._P.win[y]-R._P.win[x]);return pOf('wide',uk([s[0],s[1]]))>=AX2_TH}
+const KINDS=[['tanpuku','単勝・複勝'],['wide3','ワイド3点'],['trio10','3連複10点'],['trioform','3連複フォーメ<wbr>ーション9点'],['quin3','馬連3点'],['exacta5','馬単5点'],['trif30','3連単フォーメ<wbr>ーション30点'],['trio2ax','2軸3連複流し<wbr>10点'],['trif2ax','2軸3連単流し<wbr>20点']];
+const KINDD={tanpuku:'軸1頭の単勝と、穴馬（☆）の複勝。☆は6番人気以下でAIが3着以内に来る確率がいちばん高いと見た馬で、その確率が高いレース（およそ4レースに1レース）だけに付きます。☆がいないレースは軸の複勝です。',wide3:'軸から相手3頭へのワイド（1頭軸流し）。軸が3着以内で、相手のどれかも3着以内なら当たり。',quin3:'軸から相手3頭への馬連（1頭軸流し）。軸と相手で1・2着。',exacta5:'軸を1着に固定し、2着に相手5頭（1着固定流し）。',trio10:'軸から相手5頭への3連複（1頭軸流し・10点）。相手は当たりやすい4頭と、穴を1頭。穴は☆（6番人気以下で3着以内に来る確率がいちばん高い馬）です。☆がいないレースは、人気のわりにAIの評価が高い馬を入れます。',trioform:'3連複フォーメーション（1列目：軸、2列目：相手3頭、3列目：相手4頭＋穴1頭、9点）。穴は☆（6番人気以下で3着以内に来る確率がいちばん高い馬）です。',trif30:'3連単フォーメーション（1着2頭×2着4頭×3着7頭、30点）。☆がいるレースは、3着の列の最後を☆にします。当たりにくい券種なので、予算に余裕があるときだけにしてください。',trio2ax:'自信の2頭（総合勝率の1位と2位）を軸に、相手10頭への3連複流し（10点・各100円＝1,000円）。2頭がそろって3着以内に来る確率が35%以上のレース（およそ7レースに1レース）だけに出します。相手は3着以内の確率が高い順の10頭で、☆がいれば必ず入れます。2025年〜の約940レースで試した実績：的中率47%、回収率78%（平均配当約1,200円）。',trif2ax:'自信の2頭を1着・2着に（どちらが1着でも当たり）、3着に相手10頭の3連単流し（20点・各100円＝2,000円）。出すレースと相手は2軸3連複流しと同じです。2025年〜の約940レースで試した実績：的中率24%、回収率85%（平均配当約5,000円）。'};
 function pickPlan(){
  const hs=R.horses,p=R._P.win,pl=R._P.place,mk=R._M.win;
  const order=[...hs.keys()].sort((a,b)=>p[b]-p[a]),rank={};order.forEach((i,k)=>rank[i]=k);
@@ -467,10 +469,15 @@ function buildPlan(kind,budget,flat){
  else if(kind==='trio10'){const ps=by(j=>pOf('wide',uk([a,j]))),mk=R._M.win,mr=[...hs.keys()].sort((x,y)=>mk[y]-mk[x]),mrank={};mr.forEach((i,k)=>mrank[i]=k);const cand=others.filter(i=>!ps.slice(0,4).includes(i)&&mrank[i]>=5);uana=hole!=null&&!ps.slice(0,4).includes(hole)?hole:cand.length?cand.reduce((x,y)=>R._P.place[y]>R._P.place[x]?y:x):ps[4];const sel=ps.slice(0,4).concat([uana]);for(let x=0;x<5;x++)for(let y=x+1;y<5;y++)bets.push(['trio',uk([a,sel[x],sel[y]])])}
  else if(kind==='trioform'){const ps=by(j=>pOf('wide',uk([a,j]))),mk=R._M.win,mr=[...hs.keys()].sort((x,y)=>mk[y]-mk[x]),mrank={};mr.forEach((i,k)=>mrank[i]=k);const cand=others.filter(i=>!ps.slice(0,4).includes(i)&&mrank[i]>=5);uana=hole!=null&&!ps.slice(0,4).includes(hole)?hole:cand.length?cand.reduce((x,y)=>R._P.place[y]>R._P.place[x]?y:x):ps[4];
   const B=ps.slice(0,3),C=ps.slice(0,4).concat([uana]);rows=[[a],B,C];const ks=new Set();for(const y of B)for(const z of C){if(y!==z)ks.add(uk([a,y,z]))}[...ks].forEach(k=>bets.push(['trio',k]))}
+ else if(kind==='trio2ax'||kind==='trif2ax'){const s=[...hs.keys()].sort((x,y)=>R._P.win[y]-R._P.win[x]),A=s[0],B=s[1];
+  if(pOf('wide',uk([A,B]))>=AX2_TH){let ps=[...hs.keys()].filter(i=>i!==A&&i!==B).sort((x,y)=>R._P.place[y]-R._P.place[x]).slice(0,10);
+   if(hole!=null&&hole!==A&&hole!==B&&!ps.includes(hole))ps=ps.slice(0,-1).concat([hole]);if(hole!=null&&ps.includes(hole))uana=hole;
+   rows=kind==='trio2ax'?[[A],[B],ps]:[[A,B],[A,B],ps];
+   for(const z of ps){if(kind==='trio2ax')bets.push(['trio',uk([A,B,z])]);else{bets.push(['trif',ok_([A,B,z])]);bets.push(['trif',ok_([B,A,z])])}}}}
  else if(kind==='trif30'){const ps=by(j=>pOf('wide',uk([a,j])));const s1=[a,ps[0]],s2=[a,ps[0],ps[1],ps[2]];let s3=[a,...ps.slice(0,6)];if(hole!=null&&!s3.includes(hole)){s3=s3.slice(0,-1).concat([hole]);uana=hole}
   rows=[s1,s2,s3];for(const x of s1)for(const y of s2){if(y===x)continue;for(const z of s3){if(z===x||z===y)continue;bets.push(['trif',ok_([x,y,z])])}}}
  const od=bets.map(([t,k])=>oddsFor(t,k)),pr=kind==='tanpuku'?[1,2]:bets.map(([t,k])=>pOf(t,k));
- const amt=flat?bets.map(()=>100):allocate(od.map(o=>o.o),budget,od.map(o=>MARGIN(o.src)),pr);  // flat: 全部の組み合わせを100円ずつ（結果の計算用）
+ const amt=(flat||AX2K.has(kind))?bets.map(()=>100):allocate(od.map(o=>o.o),budget,od.map(o=>MARGIN(o.src)),pr);  // flat: 全部の組み合わせを100円ずつ（結果の計算用）
  const kept=bets.map(([t,k],i)=>({t,k,amt:amt[i],o:od[i].o,src:od[i].src,ana:uana!=null&&String(k).split(/[->]/).map(Number).includes(uana)})).filter(x=>x.amt>0);
  return{axis:a,ana,uana,bets:kept,all:bets.length,rows}}
 function hitOf(x,top){const ks=String(x.k).split(/[->]/).map(Number);const[a,b,c]=top;
@@ -484,14 +491,15 @@ function simPlan(bets,N=20000){
  return{hit:inv?hit/N:0,roi:inv?ret/N/inv:0,inv}}
 const plus=g=>{const v=Math.floor(g/100)*100;return (v>=0?'+':'')+v.toLocaleString()};
 function renderPlanBody(){
+ if(AX2K.has(calc.kind)&&!ax2ok())calc.kind='trio10';
  const c=calc,hs=R.horses,pl=buildPlan(c.kind,c.budget),sm=simPlan(pl.bets),bt=R.light||HOLEK.has(c.kind)?null:W.plan_bt2?.[c.kind],tot=pl.bets.reduce((a,b)=>a+b.amt,0);
  const gb=i=>gateB(hs[i],1),nm=x=>`<span class="fin">${String(x.k).split(/[->]/).map(i=>gb(+i)).join(ORD(x.t)?'<span class="arr">→</span>':'')}</span>`;
  const partners=[...new Set(pl.bets.flatMap(x=>String(x.k).split(/[->]/).map(Number)))].filter(i=>i!==pl.axis);
- return `<div class="kinds" role="group" aria-label="おすすめの買い方">${KINDS.map(([k,l])=>{const b=R.light||HOLEK.has(k)?null:W.plan_bt2?.[k],v=!R.light&&!HOLEK.has(k)&&R.vol&&W.vol_bt?.by_kind?.[k]?.[R.vol.cat];return `<button data-k2="${k}" aria-pressed="${c.kind===k}">${l}${v?`<small class="hr">的中 ${Math.round(v.hit_rate*100)}%（${VOLD[R.vol.cat].lab}）</small>`:b?`<small class="hr">的中 ${Math.round(b.hit_rate*100)}%</small>`:(R.light?'':'<small class="hr">実績なし</small>')}</button>`}).join('')}</div>
+ return `<div class="kinds" role="group" aria-label="おすすめの買い方">${KINDS.map(([k,l])=>{const b=R.light||HOLEK.has(k)?null:W.plan_bt2?.[k],v=!R.light&&!HOLEK.has(k)&&R.vol&&W.vol_bt?.by_kind?.[k]?.[R.vol.cat];if(AX2K.has(k)){const ok=ax2ok();return `<button data-k2="${k}" aria-pressed="${c.kind===k}" ${ok?'':'disabled'}>${l}<small class="hr">${ok?`自信の2頭あり・的中 ${k==='trio2ax'?47:24}%`:'このレースは対象外'}</small></button>`}return `<button data-k2="${k}" aria-pressed="${c.kind===k}">${l}${v?`<small class="hr">的中 ${Math.round(v.hit_rate*100)}%（${VOLD[R.vol.cat].lab}）</small>`:b?`<small class="hr">的中 ${Math.round(b.hit_rate*100)}%</small>`:(R.light?'':'<small class="hr">実績なし</small>')}</button>`}).join('')}</div>
  <p class="note" style="margin:8px 0 0">${KINDD[c.kind]}</p>
- <label for="bud">1レースの予算</label><div class="row"><select id="bud" class="sel2">${[1000,2000,3000,5000,10000].map(v=>`<option value="${v}" ${v===c.budget?'selected':''}>${v.toLocaleString()}円</option>`).join('')}</select>${c.kind==='trif30'&&c.budget<3000?'<span class="note" style="margin:0">30点すべて買うには3,000円以上が必要です</span>':''}</div>
+ ${AX2K.has(c.kind)?'':`<label for="bud">1レースの予算</label>`}<div class="row" ${AX2K.has(c.kind)?'hidden':''}><select id="bud" class="sel2">${[1000,2000,3000,5000,10000].map(v=>`<option value="${v}" ${v===c.budget?'selected':''}>${v.toLocaleString()}円</option>`).join('')}</select>${c.kind==='trif30'&&c.budget<3000?'<span class="note" style="margin:0">30点すべて買うには3,000円以上が必要です</span>':''}</div>
  <div class="out">${bt?`<div class="cap">過去の重賞でこの買い方を試した実績（学習に使っていない2025年〜、実際の払戻、1レース${bt.budget.toLocaleString()}円）</div>
- <div class="k2 two"><div><span class="res">${pct(bt.hit_rate,0)}</span><span class="cap">的中率</span></div><div><span class="res sm">${pct(bt.roi,0)}</span><span class="cap">回収率${bt.roi-bt.roi_ex1>0.1?`（最大の払戻1本を除くと${pct(bt.roi_ex1,0)}）`:''}</span></div></div>`:`<div class="cap">${c.kind==='tanpuku'&&W.hole_bt?`穴馬（☆）の複勝の過去の検証（2025年〜の全レース、学習に使っていない期間、${W.hole_bt.n.toLocaleString()}頭）：的中率 <b>${pct(W.hole_bt.place_hit,0)}</b>、回収率 <b>${pct(W.hole_bt.place_roi,0)}</b>。`:HOLEK.has(c.kind)?'穴馬の選び方を2026年12月に変えたため、この買い方の過去の検証は集計し直しています。実際の成績は「これまでの成績」に積み上げます。':R.light?'重賞以外のレースでの実績は、「これまでの成績」で積み上げています。':'馬単は過去の払戻データがないため、実績はまだありません。'}</div>`}
+ <div class="k2 two"><div><span class="res">${pct(bt.hit_rate,0)}</span><span class="cap">的中率</span></div><div><span class="res sm">${pct(bt.roi,0)}</span><span class="cap">回収率${bt.roi-bt.roi_ex1>0.1?`（最大の払戻1本を除くと${pct(bt.roi_ex1,0)}）`:''}</span></div></div>`:`<div class="cap">${c.kind==='tanpuku'&&W.hole_bt?`穴馬（☆）の複勝の過去の検証（2025年〜の全レース、学習に使っていない期間、${W.hole_bt.n.toLocaleString()}頭）：的中率 <b>${pct(W.hole_bt.place_hit,0)}</b>、回収率 <b>${pct(W.hole_bt.place_roi,0)}</b>。`:AX2K.has(c.kind)?`すべての点を100円ずつ買います（${pl.bets.length}点・${yen(tot)}）。予算の選択は使いません。実際の成績は「これまでの成績」に積み上げます。`:HOLEK.has(c.kind)?'穴馬の選び方を2026年12月に変えたため、この買い方の過去の検証は集計し直しています。実際の成績は「これまでの成績」に積み上げます。':R.light?'重賞以外のレースでの実績は、「これまでの成績」で積み上げています。':'馬単は過去の払戻データがないため、実績はまだありません。'}</div>`}
  ${pl.bets.length?`<p class="cap" style="margin-top:10px">このレースでのAIの見立て：当たる確率 <b>${pct(sm.hit,0)}</b>（AIの見立ては実績より高めに出る傾向があります）</p>`:''}</div>
  ${pl.bets.length?`<div class="axisline"><div><small>軸</small>${gb(pl.axis)} <b>${esc(hs[pl.axis].name)}</b></div>${pl.rows?`<div class="frm">${(c.kind==='trioform'?['1列目','2列目','3列目']:['1着','2着','3着']).map((l,i)=>`<div><small>${l}</small><span class="fin">${pl.rows[i].map(gb).join('')}</span></div>`).join('')}</div>`:partners.length?`<div><small>相手</small><span class="fin">${partners.map(gb).join('')}</span></div>`:''}${pl.uana!=null?`<div><small>穴（☆）</small>${gb(pl.uana)} ${esc(hs[pl.uana].name)}</div>`:''}</div>
  <div class="combos all ${pl.bets.length>12?'tall':''}"><table class="pt"><thead><tr><th>${BETN[pl.bets[0].t]&&new Set(pl.bets.map(b=>b.t)).size===1?BETN[pl.bets[0].t]:'買い目'}</th><th class="r">金額</th><th class="r">的中率</th><th class="r">オッズ</th><th class="r">当たった時</th></tr></thead><tbody>
