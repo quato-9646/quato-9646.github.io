@@ -82,9 +82,11 @@ async function load(){
 const nowJ=()=>new Date(Date.now()+9*3600e3);
 function isStarted(r){const n=nowJ(),d=n.toISOString().slice(0,10).replace(/-/g,'');if(d!==r.date)return d>r.date;if(!r.post_time)return false;const[h,m]=r.post_time.split(':').map(Number);return n.getUTCHours()*60+n.getUTCMinutes()>=h*60+m}
 let mday=null;
+const CONFD={A:'自信あり。過去の同じランクのレースで、◎の3着内率は約80%・1着率は約42%でした。',B:'やや自信あり。過去の同じランクで、◎の3着内率は約73%・1着率は約39%。',C:'ふつう。過去の同じランクで、◎の3着内率は約67%・1着率は約34%。',D:'やや自信なし。過去の同じランクで、◎の3着内率は約57%・1着率は約28%。',E:'自信なし。過去の同じランクで、◎の3着内率は約52%・1着率は約24%。見送りも考えてください。'};
+function confBox(r){const c=r.conf;return `<div class="confbox c${esc(c.rank)}"><span class="cr">${esc(c.rank)}</span><div><b>このレースの自信度 ${esc(c.rank)}</b><small>A（自信あり）〜E（自信なし）の5段階。◎がどれだけ当たりやすいレースかの目安です。</small><small>${CONFD[c.rank]||''}（2025年〜の約6,900レースでの実績）</small></div></div>`}
 function honm(r){if(r.hon!=null)return r.hon;const h=[...(r.horses||[])].sort((a,b)=>b.p-a.p)[0];return h?`◎${h.num} ${h.name}`:''}
 const pageOf=r=>r.slug==='record'?'record.html':`${r.slug}.html`;
-function mrow(r){return `<a class="mr${r.result?' ended':''}" href="${esc(pageOf(r))}" data-slug="${esc(r.slug)}" aria-current="${!!(R&&R.slug===r.slug)}"><span class="no">${r.race_no}R</span><span class="tm">${esc(r.post_time||'')}</span><span class="rn">${esc(r.short||r.name)}${r.grade?`<span class="gr ${esc(r.grade)}">${esc(r.grade)}</span>`:''}${r.result?'<span class="end">終了</span>':''}<small>${esc(r.surface)}${r.distance}</small></span><span class="hm">${r.result?`1着 ${esc(r.result.order[0].num)}番`:r.stage==='登録'?'登録':esc(honm(r))}</span></a>`}
+function mrow(r){return `<a class="mr${r.result?' ended':''}" href="${esc(pageOf(r))}" data-slug="${esc(r.slug)}" aria-current="${!!(R&&R.slug===r.slug)}"><span class="no">${r.race_no}R</span><span class="tm">${esc(r.post_time||'')}</span><span class="rn">${(r.cf||r.conf?.rank)&&!r.result?`<span class="cf" title="自信度">${esc(r.cf||r.conf.rank)}</span>`:''}${esc(r.short||r.name)}${r.grade?`<span class="gr ${esc(r.grade)}">${esc(r.grade)}</span>`:''}${r.result?'<span class="end">終了</span>':''}<small>${esc(r.surface)}${r.distance}</small></span><span class="hm">${r.result?`1着 ${esc(r.result.order[0].num)}番`:r.stage==='登録'?'登録':esc(honm(r))}</span></a>`}
 function renderMenu(){
  const days=[...new Set(W.races.map(r=>r.date))].sort();
  if(!mday||!days.includes(mday))mday=(R&&R.date)||days.find(d=>W.races.some(r=>r.date===d&&!r.result))||days[0];
@@ -135,6 +137,7 @@ function renderMain(){
    <p>${esc(r.note.teaser||'本命・対抗と理由、全頭の4角位置取り予想図、3連複の買い目、穴馬をnoteで公開しています。')}</p></div>
    <a class="nb-btn" href="${esc(r.note.url)}" target="_blank" rel="noopener">noteで読む${r.note.price?`<span class="n">${esc(r.note.price)}円</span>`:''}</a>
   </aside>`:''}
+  ${r.conf?confBox(r):''}
   ${r.vol&&!r.result?volBox(r):''}
   ${r.result?`<div class="flag">${icon('done')}レースは終了しました。結果と、おすすめの買い方の当たり外れを下に載せています。</div>`:r.stage==='登録'?`<div class="flag">${icon('info')}特別登録の段階の予想です（登録${r.registered||r.n}頭、出走できるのは${r.capacity||'–'}頭まで）。騎手・枠順は未定で、出走しない馬も含みます。出馬表が出たら作り直します。</div>`:r.drawn?'':`<div class="flag">${icon('info')}枠順は未確定です。馬番は仮の番号で、枠の有利不利は予想に入っていません。</div>`}
  </div>
