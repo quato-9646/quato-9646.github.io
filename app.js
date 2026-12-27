@@ -129,13 +129,13 @@ function renderMain(){
    ${r.track?`<span><small>馬場</small>${esc(r.surface)} <span class="n">${esc(r.track.cond)}</span><small>（${esc(r.track.cond_note)}）</small></span>`:''}
    ${r.track&&r.track.cushion!=null?`<span><small>クッション値</small><span class="n">${f1(r.track.cushion)}</span>${esc(r.track.cushion_label)}<small>（${esc(r.track.cushion_at)}測定）</small></span>`:''}
   </div>
-  ${r.vol&&!r.result?volBox(r):''}
   ${r.note&&r.note.url?`<aside class="notebox" aria-label="サイト作成者の予想">
    <div class="nb-l"><span class="nb-tag">${icon('list')}サイト作成者の予想（note・有料）</span>
    <b class="nb-t">${esc(r.note.title)}</b>
    <p>${esc(r.note.teaser||'本命・対抗と理由、全頭の4角位置取り予想図、3連複の買い目、穴馬をnoteで公開しています。')}</p></div>
    <a class="nb-btn" href="${esc(r.note.url)}" target="_blank" rel="noopener">noteで読む${r.note.price?`<span class="n">${esc(r.note.price)}円</span>`:''}</a>
   </aside>`:''}
+  ${r.vol&&!r.result?volBox(r):''}
   ${r.result?`<div class="flag">${icon('done')}レースは終了しました。結果と、おすすめの買い方の当たり外れを下に載せています。</div>`:r.stage==='登録'?`<div class="flag">${icon('info')}特別登録の段階の予想です（登録${r.registered||r.n}頭、出走できるのは${r.capacity||'–'}頭まで）。騎手・枠順は未定で、出走しない馬も含みます。出馬表が出たら作り直します。</div>`:r.drawn?'':`<div class="flag">${icon('info')}枠順は未確定です。馬番は仮の番号で、枠の有利不利は予想に入っていません。</div>`}
  </div>
  ${r.result?'<section id="s-result" class="result"></section>':''}
