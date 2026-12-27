@@ -411,7 +411,7 @@ function renderRecord(){
  $('#main').querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{recD=b.dataset.day;renderRecord();window.scrollTo({top:0})});
 }
 let recD='';const dlab=d=>`${d.slice(4,6)*1}/${d.slice(6)*1}（${'日月火水木金土'[new Date(+d.slice(0,4),d.slice(4,6)-1,+d.slice(6)).getDay()]}）`;
-const REC_ORDER=['tanpuku','wide3','quin3','trio10','trioform','trif30','trio2ax','trif2ax','trio_ana','trif_ana'];
+const REC_ORDER=['tanpuku','wide3','wide6','quin3','trio10','trioform','trif30','trio2ax','trif2ax','trio_ana','trif_ana'];
 /* ---- レース結果 ---- */
 function payOf(t,ks){const P=R.result.pay[t];if(!P)return 0;const nums=ks.map(i=>R.horses[i]?.num);const key=ORD(t)?nums.join('-'):[...nums].sort((a,b)=>a-b).join('-');
  const m=P.find(([n])=>(ORD(t)?n.join('-'):[...n].sort((a,b)=>a-b).join('-'))===key);return m?m[1]:0}
@@ -436,12 +436,12 @@ function renderResult(){
  <p class="note">発走前の最後のオッズで組んだおすすめの買い目を、実際の払戻で計算した仮想の結果です。実際の馬券は買っていません。</p>`;
 }
 /* ---- おすすめの買い方（当たりやすさ重視＋少しだけ穴馬） ---- */
-const HOLEK=new Set(['tanpuku','trio10','trioform','trif30','trio2ax','trif2ax','trio_ana','trif_ana']);
-const AX2K=new Set(['trio2ax','trif2ax']),AX2_TH=0.35,ANAK=new Set(['trio_ana','trif_ana']),FLATK=new Set([...AX2K,...ANAK]);
+const HOLEK=new Set(['wide6','tanpuku','trio10','trioform','trif30','trio2ax','trif2ax','trio_ana','trif_ana']);
+const AX2K=new Set(['trio2ax','trif2ax']),AX2_TH=0.35,ANAK=new Set(['trio_ana','trif_ana']),FLATK=new Set([...AX2K,...ANAK,'wide6']);
 function anaOk(){const hs=R.horses;return hs.length>=10&&hs.every(h=>h.q_mkt>0)}  // 自信の2頭：AIが2頭そろって3着以内に来る確率35%以上（およそ7レースに1レース）
 function ax2ok(){const hs=R.horses;if(!R._P||hs.length<4)return false;const s=[...hs.keys()].sort((x,y)=>R._P.win[y]-R._P.win[x]);return pOf('wide',uk([s[0],s[1]]))>=AX2_TH}
-const KINDS=[['tanpuku','単勝・複勝'],['wide3','ワイド3点'],['trio10','3連複10点'],['trioform','3連複フォーメ<wbr>ーション9点'],['quin3','馬連3点'],['exacta5','馬単5点'],['trif30','3連単フォーメ<wbr>ーション30点'],['trio2ax','2軸3連複流し<wbr>10点'],['trif2ax','2軸3連単流し<wbr>20点'],['trio_ana','穴狙い3連複<wbr>10点'],['trif_ana','穴狙い3連単<wbr>10点']];
-const KINDD={tanpuku:'軸1頭の単勝と、穴馬（☆）の複勝。☆は6番人気以下でAIが3着以内に来る確率がいちばん高いと見た馬で、その確率が高いレース（およそ4レースに1レース）だけに付きます。☆がいないレースは軸の複勝です。',wide3:'軸から相手3頭へのワイド（1頭軸流し）。軸が3着以内で、相手のどれかも3着以内なら当たり。',quin3:'軸から相手3頭への馬連（1頭軸流し）。軸と相手で1・2着。',exacta5:'軸を1着に固定し、2着に相手5頭（1着固定流し）。',trio10:'軸から相手5頭への3連複（1頭軸流し・10点）。相手は当たりやすい4頭と、穴を1頭。穴は☆（6番人気以下で3着以内に来る確率がいちばん高い馬）です。☆がいないレースは、人気のわりにAIの評価が高い馬を入れます。',trioform:'3連複フォーメーション（1列目：軸、2列目：相手3頭、3列目：相手4頭＋穴1頭、9点）。穴は☆（6番人気以下で3着以内に来る確率がいちばん高い馬）です。',trif30:'3連単フォーメーション（1着2頭×2着4頭×3着7頭、30点）。☆がいるレースは、3着の列の最後を☆にします。当たりにくい券種なので、予算に余裕があるときだけにしてください。',trio2ax:'自信の2頭（総合勝率の1位と2位）を軸に、相手10頭への3連複流し（10点・各100円＝1,000円）。2頭がそろって3着以内に来る確率が35%以上のレース（およそ7レースに1レース）だけに出します。相手は3着以内の確率が高い順の10頭で、☆がいれば必ず入れます。2025年〜の約940レースで試した実績：的中率47%、回収率78%（平均配当約1,200円）。',trif2ax:'自信の2頭を1着・2着に（どちらが1着でも当たり）、3着に相手10頭の3連単流し（20点・各100円＝2,000円）。出すレースと相手は2軸3連複流しと同じです。2025年〜の約940レースで試した実績：的中率24%、回収率85%（平均配当約5,000円）。',trio_ana:'万馬券を狙う3連複（10点・各100円＝1,000円）。人気から見た配当が5,000円〜10万円になる組み合わせのうち、AIだけの見立てが人気より高く評価しているものを10点選びます。オッズ発売後のレースだけに出します。2025年〜の約6,000レースで試した実績：的中率6%、回収率71%（前半70%・後半71%）、当たったときの平均配当約1.1万円、万馬券の的中は約45レースに1回。外れが続くことを前提にした買い方です。',trif_ana:'高配当を狙う3連単（10点・各100円＝1,000円）。人気から見た配当が1万〜50万円になる組み合わせのうち、AIだけの見立てが人気より高いものを10点選びます。2025年〜の約6,000レースで試した実績：的中率3%、回収率73%（前半68%・後半76%）、当たったときの平均配当約2.5万円。'};
+const KINDS=[['tanpuku','単勝・複勝'],['wide3','ワイド3点'],['wide6','ワイド流し<wbr>6点'],['trio10','3連複10点'],['trioform','3連複フォーメ<wbr>ーション9点'],['quin3','馬連3点'],['exacta5','馬単5点'],['trif30','3連単フォーメ<wbr>ーション30点'],['trio2ax','2軸3連複流し<wbr>10点'],['trif2ax','2軸3連単流し<wbr>20点'],['trio_ana','穴狙い3連複<wbr>10点'],['trif_ana','穴狙い3連単<wbr>10点']];
+const KINDD={wide6:'軸（ふつうは◎）から、3着以内の確率が高い順に6頭へのワイド流し（6点・各100円＝600円）。◎が3着以内に入り、相手のどれかも3着以内なら当たり。2024年〜の約1万レースで試した実績：的中率64%、回収率80%（年ごとにほぼ同じ）。自信度Aのレースでは的中率80%。',tanpuku:'軸1頭の単勝と、穴馬（☆）の複勝。☆は6番人気以下でAIが3着以内に来る確率がいちばん高いと見た馬で、その確率が高いレース（およそ4レースに1レース）だけに付きます。☆がいないレースは軸の複勝です。',wide3:'軸から相手3頭へのワイド（1頭軸流し）。軸が3着以内で、相手のどれかも3着以内なら当たり。',quin3:'軸から相手3頭への馬連（1頭軸流し）。軸と相手で1・2着。',exacta5:'軸を1着に固定し、2着に相手5頭（1着固定流し）。',trio10:'軸から相手5頭への3連複（1頭軸流し・10点）。相手は当たりやすい4頭と、穴を1頭。穴は☆（6番人気以下で3着以内に来る確率がいちばん高い馬）です。☆がいないレースは、人気のわりにAIの評価が高い馬を入れます。',trioform:'3連複フォーメーション（1列目：軸、2列目：相手3頭、3列目：相手4頭＋穴1頭、9点）。穴は☆（6番人気以下で3着以内に来る確率がいちばん高い馬）です。',trif30:'3連単フォーメーション（1着2頭×2着4頭×3着7頭、30点）。☆がいるレースは、3着の列の最後を☆にします。当たりにくい券種なので、予算に余裕があるときだけにしてください。',trio2ax:'自信の2頭（総合勝率の1位と2位）を軸に、相手10頭への3連複流し（10点・各100円＝1,000円）。2頭がそろって3着以内に来る確率が35%以上のレース（およそ7レースに1レース）だけに出します。相手は3着以内の確率が高い順の10頭で、☆がいれば必ず入れます。2025年〜の約940レースで試した実績：的中率47%、回収率78%（平均配当約1,200円）。',trif2ax:'自信の2頭を1着・2着に（どちらが1着でも当たり）、3着に相手10頭の3連単流し（20点・各100円＝2,000円）。出すレースと相手は2軸3連複流しと同じです。2025年〜の約940レースで試した実績：的中率24%、回収率85%（平均配当約5,000円）。',trio_ana:'万馬券を狙う3連複（10点・各100円＝1,000円）。人気から見た配当が5,000円〜10万円になる組み合わせのうち、AIだけの見立てが人気より高く評価しているものを10点選びます。オッズ発売後のレースだけに出します。2025年〜の約6,000レースで試した実績：的中率6%、回収率71%（前半70%・後半71%）、当たったときの平均配当約1.1万円、万馬券の的中は約45レースに1回。外れが続くことを前提にした買い方です。',trif_ana:'高配当を狙う3連単（10点・各100円＝1,000円）。人気から見た配当が1万〜50万円になる組み合わせのうち、AIだけの見立てが人気より高いものを10点選びます。2025年〜の約6,000レースで試した実績：的中率3%、回収率73%（前半68%・後半76%）、当たったときの平均配当約2.5万円。'};
 function pickPlan(){
  const hs=R.horses,p=R._P.win,pl=R._P.place,mk=R._M.win;
  const order=[...hs.keys()].sort((a,b)=>p[b]-p[a]),rank={};order.forEach((i,k)=>rank[i]=k);
@@ -478,6 +478,7 @@ function buildPlan(kind,budget,flat){
    if(hole!=null&&hole!==A&&hole!==B&&!ps.includes(hole))ps=ps.slice(0,-1).concat([hole]);if(hole!=null&&ps.includes(hole))uana=hole;
    rows=kind==='trio2ax'?[[A],[B],ps]:[[A,B],[A,B],ps];
    for(const z of ps){if(kind==='trio2ax')bets.push(['trio',uk([A,B,z])]);else{bets.push(['trif',ok_([A,B,z])]);bets.push(['trif',ok_([B,A,z])])}}}}
+ else if(kind==='wide6'){[...hs.keys()].filter(i=>i!==a).sort((x,y)=>R._P.place[y]-R._P.place[x]).slice(0,6).forEach(z=>bets.push(['wide',uk([a,z])]))}
  else if(kind==='trio_ana'||kind==='trif_ana'){if(anaOk()){R._A=R._A||probs(hs.map(h=>h.p_ai??h.p));R._Q=R._Q||probs(hs.map(h=>h.q_mkt));const t=kind==='trio_ana'?'trio':'trif',mino=t==='trio'?50:100,maxo=t==='trio'?1000:5000,rate=t==='trio'?0.75:0.725;
   [...R._Q[t]].filter(([k,v])=>v>0&&rate/v>=mino&&rate/v<=maxo).map(([k,v])=>[k,(R._A[t].get(k)||0)**2/v]).sort((x,y)=>y[1]-x[1]).slice(0,10).forEach(([k])=>bets.push([t,k]))}}
  else if(kind==='trif30'){const ps=by(j=>pOf('wide',uk([a,j])));const s1=[a,ps[0]],s2=[a,ps[0],ps[1],ps[2]];let s3=[a,...ps.slice(0,6)];if(hole!=null&&!s3.includes(hole)){s3=s3.slice(0,-1).concat([hole]);uana=hole}
