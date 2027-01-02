@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ひょいっと賽銭</title>
+<meta name="description" content="硬貨を弾いて賽銭箱へ。回転をかけて灯籠や狛犬を越える投げ入れゲーム。">
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7614859276901999" crossorigin="anonymous"></script>
+<meta name="claude:search" content="硬貨をスワイプで投げて賽銭箱に入れるゲーム。指をくるくる回して回転をかけ、狛犬の跳ね返りや鳥居、風などの仕掛けを越えて、自動で作られる面を所持金が尽きるまで進む。上から見る視点もある。">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;background:#20242c;color:#fff;font:14px sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+#box{height:100%;display:flex;justify-content:center;align-items:center;position:relative}
+canvas{display:block}
+#c{touch-action:none}
+#panel{position:absolute;width:min(310px,90%);background:#fffdf5;color:#222;border:4px solid #b7372b;padding:16px;text-align:center;line-height:1.8}
+#panel h2{font-size:20px;color:#b7372b}
+button:disabled{opacity:.4}
+/* タイトル画面は普通のページにして、下に広告を置く。遊んでいる間は出さない */
+#info{display:none}
+html.home,html.home body{height:auto;min-height:100%;overflow:auto}
+html.home #box{height:auto;flex-direction:column;padding:16px 0}
+html.home #c{display:none}
+html.home #panel{position:static}
+html.home #info{display:block;max-width:360px;margin:64px auto 0;padding:0 12px 40px;text-align:center;font-size:12px;color:#aab}
+#info ins{margin:6px 0 24px}
+#info a{color:#cdd}
+button{font:700 15px sans-serif;background:#b7372b;color:#fff;border:0;padding:10px 18px;margin:6px 3px 0}
+</style>
+</head>
+<body>
+<div id="box"><canvas id="c"></canvas><div id="panel"></div></div>
+<div id="info">広告
+<ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-7614859276901999" data-ad-slot="7061966167" data-ad-format="auto" data-full-width-responsive="true"></ins>
+<a href="../policy.html">プライバシーポリシー</a></div>
+<script>
+const W=360,H=640,F=420,HOR=190,CAMY=3.2,CAMZ=3,CR=.14;
+const cv=document.getElementById("c"); let ctx=cv.getContext("2d"); const panel=document.getElementById("panel");
+
+// ---- ステージ（x:左右 z:奥行き m）----
+const koma=(x,z,face=1)=>({kind:"koma",x,z,r:.55,h:2.4,e:.95,face});
+const post=(x,z,h=5)=>({kind:"post",x,z,r:.25,h,e:.7});
+const toro=(x,z)=>({kind:"toro",x,z,r:.4,h:1.9,e:.7});
+const ema=(x1,z1,x2,z2,h=3)=>({kind:"ema",x1,z1,x2,z2,h,e:.8});
+const cat=(x,z,amp,spd)=>({kind:"cat",x,z,r:.45,h:2.3,e:.8,amp,spd});
+const BOXX=st=>st.bx||0;
+const obsX=(o,t)=>o.amp?o.x+Math.sin(t*o.spd)*o.amp:o.x;
+const BW=.95,BD=.85,BH=.9;
+
+// ---- 飛び方 ----
+// p: 強さ0〜1, a: 左右の傾き, spin: 回転 -1〜1
+function launch(p,a,spin){
+  const vz=6+5*p;
+  return {x:0,y:1,z:0,vx:vz*a,vy:4.6+1.2*p,vz,spin,rot:0,hits:0,bounce:0,lastO:null,age:0,lastT:0};
+}
+function hitWall(c,x1,z1,x2,z2,e){
+  const dx=x2-x1,dz=z2-z1,t=Math.max(0,Math.min(1,((c.x-x1)*dx+(c.z-z1)*dz)/(dx*dx+dz*dz)));
+  return hitPoint(c,x1+dx*t,z1+dz*t,0,e);
+}
+function hitPoint(c,ox,oz,r,e){
+  const dx=c.x-ox,dz=c.z-oz,d=Math.hypot(dx,dz),min=r+CR;
+  if(d>=min||d===0) return false;
+  const nx=dx/d,nz=dz/d,vn=c.vx*nx+c.vz*nz;
+  c.x=ox+nx*min; c.z=oz+nz*min;
+  if(vn<0){ c.vx-=(1+e)*vn*nx; c.vz-=(1+e)*vn*nz; c.spin*=.4; return true; }
+  return false;
+}
+// 戻り値: "in" 入った / "out" 外れ / "hit" 何かに当たった / ""
+function fly(c,st,t,dt){
+  const py=c.y; c.age+=dt;
+  c.vx+=(c.spin*9+(st.wind||0))*dt; c.vy-=9.8*dt;
+  c.x+=c.vx*dt; c.y+=c.vy*dt; c.z+=c.vz*dt; c.rot+=dt*(12+c.spin*30);
+  let res="";
+  for(const o of st.obs){
+    if(c.y>o.h) continue;
+    if(o.kind==="ema"?hitWall(c,o.x1,o.z1,o.x2,o.z2,o.e):hitPoint(c,obsX(o,t),o.z,o.r,o.e)){
+      res="hit"; c.hits++;
+      if(c.lastO!==o||c.age-c.lastT>.25) c.bounce++; // こすれ続けは1回と数える
+      c.lastO=o; c.lastT=c.age;
+    }
+  }
+  const bx=BOXX(st), inside=Math.abs(c.x-bx)<BW-.03&&Math.abs(c.z-st.z)<BD-.03;
+  if(py>=BH&&c.y<BH&&inside) return "in";
+  if(c.y<BH&&!inside){ // 箱の側面
+    const l=bx-BW,r=bx+BW,n=st.z-BD,f=st.z+BD;
+    for(const s of [[l,n,r,n],[l,f,r,f],[l,n,l,f],[r,n,r,f]]) if(hitWall(c,...s,.4)) res="hit";
+  }
+  if(c.y<0||c.z>16||c.z<-1||Math.abs(c.x)>8) return "out";
+  return res;
+}
+
+// ---- ステージを自動で作る（入る投げ方があるものだけ出す） ----
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function solutions(st,t0){
+  let n=0;
+  for(let p=0;p<=1.001;p+=.05) for(let a=-.5;a<=.501;a+=.05) for(const s of [-1,-.6,0,.6,1]){
+    const c=launch(p,a,s); let t=t0,r="";
+    while(r!=="in"&&r!=="out"&&t<t0+3){ r=fly(c,st,t,1/90); t+=1/90; }
+    if(r==="in") n++;
+  }
+  return n;
+}
+function randomObs(level){
+  const kinds=["toro","post","koma"];
+  if(level>=3) kinds.push("ema","koma");
+  if(level>=5) kinds.push("cat");
+  return kinds[Math.random()*kinds.length|0];
+}
+function makeStage(level){
+  const count=level===1?0:Math.min(4,1+Math.floor((level-2)/3));
+  const need=Math.max(10,40-level*3); // 面が進むほど入る投げ方が減る
+  for(let tries=0;;tries++){
+    const st={z:rnd(6.5,9.2),bx:level<3?0:rnd(-1,1),obs:[],wind:level>=6&&Math.random()<.4?(Math.random()<.5?-1:1)*rnd(.6,1.6):0};
+    const n=Math.max(0,count-Math.floor(tries/8)), spots=[];
+    for(let g=0;spots.length<n&&g<60;g++){
+      const x=rnd(-2.1,2.1), z=rnd(3,st.z-1.5);
+      if(spots.some(q=>Math.hypot(q[0]-x,q[1]-z)<1.4)) continue;
+      spots.push([x,z]);
+      const kind=randomObs(level);
+      if(kind==="toro") st.obs.push(toro(x,z));
+      if(kind==="post") st.obs.push(post(x,z));
+      if(kind==="koma") st.obs.push(koma(x,z,x<st.bx?1:-1));
+      if(kind==="ema"){ const w=rnd(.5,.9); st.obs.push(ema(x*.6-w,z,x*.6+w,z,rnd(2.9,3.6))); }
+      if(kind==="cat") st.obs.push(cat(x*.4,z,rnd(1,1.7),rnd(1,1.7)));
+    }
+    const times=st.obs.some(o=>o.amp)?[0,1.5,3]:[0];
+    const min=st.obs.some(o=>o.amp)?need/2:need;
+    if(times.every(t=>solutions(st,t)>=min)||tries>40){ if(tries>40){ st.obs=[]; st.wind=0; } return st; }
+  }
+}
+
+// ---- ヒント：少しずれても入りやすい投げ方を選ぶ ----
+const HINT=30;
+let hint=null;
+function trace(h,t0){
+  const c=launch(h.p,h.a,h.s), path=[]; let t=t0,r="";
+  while(r!=="in"&&r!=="out"&&t<t0+3){ r=fly(c,st,t,1/90); t+=1/90; path.push([c.x,c.y,c.z]); }
+  return {ok:r==="in",path,hits:c.hits};
+}
+function findHint(){
+  const moving=st.obs.some(o=>o.amp), times=moving?[0,1,2,3,4]:[0], found=new Map();
+  for(let i=0;i<=20;i++) for(let j=-10;j<=10;j++) for(const sp of [0,-.6,.6,-1,1]){
+    const h={p:i/20,a:j/20,s:sp}; let n=0,t0=null,hits=0;
+    for(const t of times){ const r=trace(h,t); if(r.ok){ n++; if(t0===null){ t0=t; hits=r.hits; } } }
+    if(n) found.set(i+","+j+","+sp,{...h,i,j,n,t0,hits});
+  }
+  let best=null,top=-1;
+  for(const h of found.values()){
+    let score=0;
+    for(let di=-1;di<=1;di++) for(let dj=-1;dj<=1;dj++) score+=found.get((h.i+di)+","+(h.j+dj)+","+h.s)?.n||0;
+    score+=(h.s===0?1.5:0)+(h.hits?0:1);
+    if(score>top){ top=score; best=h; }
+  }
+  if(best){ best.path=trace(best,best.t0).path; best.moving=best.n<times.length; }
+  return best;
+}
+// ---- ヒント ----
+function backToPlay(){ state="play"; panel.hidden=true; }
+function giveHint(){
+  const h=findHint(); backToPlay();
+  if(!h){ msg="ヒントが見つかりません"; msgT=1.5; return; }
+  hint=h; money-=HINT; sfx.hint();
+}
+function buyHint(){
+  if(hint||coin||wait>0) return;
+  state="hint"; panel.hidden=false; sfx.click();
+  panel.innerHTML=`<h2>ヒント</h2><p>投げ方とルートを表示します</p>
+   <button data-a="pay" style="width:95%" ${money<HINT+5?"disabled":""}>${money<HINT+5?"30円（35円以上必要）":"30円で見る"}</button>
+   <button data-a="close">やめる</button>`;
+}
+const hintText=h=>[`強さ ${Math.round(h.p*100)}%（右の赤線）`,
+  h.a===0?"向き まっすぐ上":`向き ${h.a>0?"右":"左"}ななめ（点線の方向）`,
+  h.s===0?"回転 なし":`${h.s>0?"右":"左"}回りに約${((3+12*Math.abs(h.s))/6.28).toFixed(1)}周（${Math.round(Math.abs(h.s)*100)}%）`];
+function drawHint(){
+  if(!hint||state!=="play"||coin) return;
+  if(!topView){ ctx.fillStyle="#e11d48"; for(let i=2;i<hint.path.length;i+=4){ const [x,y]=pj(...hint.path[i]); ctx.beginPath(); ctx.arc(x,y,2.5,0,7); ctx.fill(); } }
+  // 指を弾く向き
+  const [x,y]=topView?[180,530]:pj(0,1,0), ang=Math.atan(hint.a/.6), ex=x+Math.sin(ang)*90, ey=y-Math.cos(ang)*90;
+  ctx.strokeStyle="#e11d48"; ctx.lineWidth=3; ctx.setLineDash([7,6]); ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(ex,ey); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle="#222d"; ctx.fillRect(8,522,212,68); ctx.fillStyle="#fff"; ctx.font="12px sans-serif"; ctx.textAlign="left";
+  hintText(hint).forEach((t,i)=>ctx.fillText(t,16,536+i*20));
+  if(hint.moving){ const ok=trace(hint,time).ok; ctx.font="bold 18px sans-serif"; ctx.textAlign="center";
+    ctx.fillStyle=ok?"#e11d48":"#444"; ctx.fillText(ok?"今！投げて":"猫を待って…",W/2,112); }
+}
+
+// ---- 進行 ----
+let st={z:7,bx:0,obs:[]},level=1,money=100,coin=null,time=0,trail=[],last=[],land=null,msg="",msgT=0,power=null,k=1,ac=null,wait=0,topView=false,state="menu";
+let best=0; try{ best=+localStorage.getItem("saisen-best")||0; }catch(e){}
+let muted=false; try{ muted=localStorage.getItem("saisen-mute")==="1"; }catch(e){}
+function tone(f,d,v=.08,type="triangle",to=f,delay=0){
+  if(!ac||muted) return; const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+delay;
+  o.type=type; o.frequency.setValueAtTime(f,t); o.frequency.exponentialRampToValueAtTime(to,t+d);
+  g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.001,t+d);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t+d);
+}
+function noise(d,v,freq,to){ // 風切り音
+  if(!ac||muted) return; const n=ac.sampleRate*d|0,buf=ac.createBuffer(1,n,ac.sampleRate),a=buf.getChannelData(0);
+  for(let i=0;i<n;i++) a[i]=(Math.random()*2-1)*(1-i/n);
+  const src=ac.createBufferSource(),fl=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime;
+  src.buffer=buf; fl.type="bandpass"; fl.frequency.setValueAtTime(freq,t); fl.frequency.exponentialRampToValueAtTime(to,t+d);
+  g.gain.value=v; src.connect(fl).connect(g).connect(ac.destination); src.start();
+}
+const sfx={
+  click:()=>tone(700,.06,.05),
+  throw:()=>{ noise(.25,.25,500,2500); tone(2100,.12,.05); },
+  bounce:n=>{ tone(260+n*90,.1,.12,"square",150); tone(1500+n*250,.15,.06); },
+  box:()=>tone(170,.14,.15,"square",90),
+  miss:()=>tone(300,.35,.08,"sawtooth",110),
+  win:()=>{ [1320,1760,2640].forEach((f,i)=>tone(f,.5,.09,"triangle",f,i*.09)); // チャリン
+    for(let i=0;i<10;i++) tone(2900+Math.random()*900,.08,.03,"square",2000,.35+i*.05); }, // 鈴
+  over:()=>[392,330,262,196].forEach((f,i)=>tone(f,.4,.1,"triangle",f,i*.22)),
+  hint:()=>[660,880,1100].forEach((f,i)=>tone(f,.15,.07,"sine",f,i*.07)),
+  gold:()=>{ noise(.5,.3,200,6000); tone(80,.5,.25,"sine",40);
+    [523,659,784,1047,1319,1568].forEach((f,i)=>tone(f,.3,.07,"square",f,.25+i*.09));
+    [1047,1319,1568,2093].forEach(f=>tone(f,1.1,.06,"triangle",f,.85)); }
+};
+
+// ---- ゴールデン5円 ----
+const GOLD_RATE=.04;
+let gold=false,cutin=0;
+function ready(){ // 次の硬貨を手に持つ
+  gold=money>=5&&Math.random()<GOLD_RATE;
+  if(gold){ cutin=2.4; sfx.gold(); }
+}
+function drawCutin(){
+  if(cutin<=0) return;
+  const t=2.4-cutin, fade=Math.min(1,cutin/.3), ease=v=>1-Math.pow(1-Math.max(0,Math.min(1,v)),3);
+  ctx.save(); ctx.globalAlpha=fade;
+  ctx.fillStyle="#0d0818e6"; ctx.fillRect(0,0,W,H);
+  // 回る後光
+  ctx.translate(180,300);
+  for(let i=0;i<18;i++){ ctx.save(); ctx.rotate(i*Math.PI/9+t*.8); ctx.fillStyle=i%2?"#f5c54255":"#fff1b033";
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(500,-55); ctx.lineTo(500,55); ctx.fill(); ctx.restore(); }
+  // 斜めの帯が左右から走る
+  ctx.rotate(-.18);
+  const a=ease(t/.35);
+  ctx.fillStyle="#b7372b"; ctx.fillRect(-300-(1-a)*600,-82,600,164);
+  ctx.fillStyle="#f5c542"; ctx.fillRect(-300+(1-a)*600,-96,600,9); ctx.fillRect(-300-(1-a)*600,87,600,9);
+  ctx.rotate(.18);
+  // 大きな硬貨が回りながら飛び出す
+  const z=ease((t-.25)/.5), r=70*z*(1+Math.max(0,.9-t)*.5), spin=t<1.3?(1.3-t)*11:0;
+  if(z>0){ ctx.shadowColor="#ffe27a"; ctx.shadowBlur=40; drawCoin(0,-10,r,spin); ctx.shadowBlur=0;
+    if(!spin){ ctx.fillStyle="#7a571a"; ctx.font="bold 26px serif"; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText("五",0,-48); ctx.fillText("円",0,30); } }
+  // きらめき
+  ctx.fillStyle="#fff";
+  for(let i=0;i<26;i++){ const q=(t*.7+i*.137)%1, ang=i*2.4, d=70+q*190, x=Math.cos(ang)*d, y=Math.sin(ang)*d, m=7*Math.sin(q*Math.PI);
+    ctx.beginPath(); ctx.moveTo(x,y-m); ctx.lineTo(x+m*.25,y); ctx.lineTo(x,y+m); ctx.lineTo(x-m*.25,y); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x-m,y); ctx.lineTo(x,y+m*.25); ctx.lineTo(x+m,y); ctx.lineTo(x,y-m*.25); ctx.fill(); }
+  // 文字が叩きつけられる
+  ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.lineJoin="round";
+  const word=(txt,y,size,at,col)=>{ const u=(t-at)/.22; if(u<0) return; const sc=1+Math.max(0,1-u)*1.8;
+    ctx.save(); ctx.translate(0,y); ctx.scale(sc,sc); ctx.font=`bold ${size}px serif`; ctx.lineWidth=8; ctx.strokeStyle="#3a1206";
+    ctx.strokeText(txt,0,0); ctx.fillStyle=col; ctx.fillText(txt,0,0); ctx.restore(); };
+  word("黄金の五円",-150,46,.8,"#ffe27a");
+  word("成功報酬 2倍",140,34,1.2,"#fff");
+  ctx.restore();
+  if(t>.8&&t<.95){ ctx.fillStyle="#fff8"; ctx.fillRect(0,0,W,H); }
+}
+
+// 図鑑の絵は、ゲーム内と同じ描き方で作る
+function icon(o){
+  const c=document.createElement("canvas"); c.width=260; c.height=380;
+  const main=ctx; ctx=c.getContext("2d"); ctx.translate(130-W/2,370-(HOR+CAMY*F/CAMZ));
+  if(o==="box") drawBox({z:BD,bx:0}); else if(o==="coin") drawCoin(W/2,HOR+CAMY*F/CAMZ-130,100,0); else drawObs(o);
+  ctx=main; return c.toDataURL();
+}
+const GUIDE=()=>[
+ [toro(0,0),"灯籠","背が低いので、硬貨が一番高くなる所なら<b>上を通過できる</b>。"],
+ [post(0,0),"鳥居の柱","とても高く、<b>飛び越えられない</b>。横を抜けるか跳ね返らせる。"],
+ [koma(0,0,-1),"狛犬","<b>よく跳ね返る</b>。越えられるのは強めに投げた頂点あたりだけ。"],
+ [ema(-.8,0,.8,0,3),"絵馬掛け","壁のように横に広く、<b>飛び越えられない</b>。回転で回り込む。"],
+ [cat(0,0,0,0),"招き猫","左右に<b>歩き回る</b>。通り過ぎるのを待つか、強めの球で上を抜ける。"],
+ ["box","賽銭箱","<b>上から落ちて入れば成功</b>。手前や横にぶつかると弾かれる。"],
+ ["coin","黄金の五円","4%で登場。その1投で入れると<b>報酬2倍</b>。"]
+];
+const muteButton=()=>`<button data-a="mute">${muted?"音 OFF":"音 ON"}</button>`;
+function title(){
+  state="title"; coin=null; wait=0; cutin=0; topView=false; hint=null; trail=[]; last=[]; land=null; power=null; gold=false;
+  st={z:7,bx:0,obs:[koma(-2,4.6,1),koma(2,4.6,-1)]};
+  panel.hidden=false; document.documentElement.classList.add("home");
+  panel.innerHTML=`<p style="letter-spacing:.4em">硬貨投げ参拝</p><h2 style="font:bold 34px serif;line-height:1.3">ひょいっと<br>賽銭</h2>
+   <p>最高記録：${best?best+"面":"なし"}</p><button data-a="new" style="width:90%;font-size:19px">はじめる</button><br>
+   <button data-a="guide">遊び方・図鑑</button>${muteButton()}`;
+}
+function guide(){
+  panel.innerHTML=`<div style="max-height:70vh;overflow-y:auto;touch-action:pan-y;text-align:left;line-height:1.6">
+   <h2 style="text-align:center">遊び方</h2><p style="text-align:center;font-size:12px;color:#777">下に図鑑があります（スクロール）</p>
+   <p>上へ弾いて投げる。速いほど遠くへ。<br>指を<b>くるくる回してから</b>弾くと曲がる。<br>所持金100円、1投5円、クリアで+15円。<br>跳ね返って入れると1回につき+5円。<br>ヒントは30円。<br>横風の面もある。</p>
+   <h2 style="text-align:center;margin-top:10px">図鑑</h2><p style="text-align:center;font-size:12px;color:#777">下にスクロールできます</p>`+
+   GUIDE().map(([o,n,t])=>`<div style="display:flex;gap:8px;align-items:center;border-top:1px solid #ddd;padding:6px 0"><img src="${icon(o)}" alt="" style="width:64px;flex:none;background:#bfe0ee"><div><b>${n}</b><br>${t}</div></div>`).join("")+
+   `</div><button data-a="title">もどる</button>`;
+}
+function menu(){
+  state="menu"; panel.hidden=false;
+  panel.innerHTML=`<h2>ひと休み</h2><p>第${level}面　所持金 ${money}円</p><button data-a="resume">続ける</button><button data-a="title">やめてタイトルへ</button>`;
+}
+function setStage(){
+  st=makeStage(level); hint=null; trail=[]; last=[]; land=null; power=null; state="play"; panel.hidden=true; document.documentElement.classList.remove("home"); scrollTo(0,0);
+  msg=`第${level}面`+(st.wind?"　風あり":""); msgT=2; ready();
+}
+function newGame(){ money=100; level=1; coin=null; wait=0; cutin=0; setStage(); }
+panel.onclick=e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  try{ ac=ac||new (window.AudioContext||window.webkitAudioContext)(); ac.resume(); }catch(x){}
+  sfx.click();
+  if(b.dataset.a==="title") title();
+  else if(b.dataset.a==="guide") guide();
+  else if(b.dataset.a==="mute"){ muted=!muted; try{ localStorage.setItem("saisen-mute",muted?"1":"0"); }catch(x){} b.textContent=muted?"音 OFF":"音 ON"; }
+  else if(b.dataset.a==="new") newGame();
+  else if(b.dataset.a==="pay") giveHint();
+  else if(b.dataset.a==="close") backToPlay();
+  else if(b.dataset.a==="resume"){ state="play"; panel.hidden=true; }
+  else if(b.dataset.a==="next"){ level++; setStage(); }
+};
+let lastBounce=0;
+function cleared(){
+  state="done"; panel.hidden=false;
+  const bonus=lastBounce*5, total=(15+bonus)*(gold?2:1); money+=total;
+  panel.innerHTML=`<h2>${gold?"黄金のご利益！":"ご利益あり！"}</h2><p>第${level}面クリア　+15円${bonus?`<br>跳ね返り${lastBounce}回　+${bonus}円`:""}${gold?"<br>黄金の五円　×2":""}<br><b style="font-size:22px">合計 +${total}円</b><br>所持金 ${money}円</p><button data-a="next">次の面へ</button>`;
+  record(level);
+}
+function record(n){ if(n>best){ best=n; try{ localStorage.setItem("saisen-best",n); }catch(e){} } }
+function over(){
+  state="done"; panel.hidden=false; sfx.over();
+  panel.innerHTML=`<h2>すっからかん</h2><p>クリアは<b style="font-size:24px">${level-1}面</b>まで<br>最高記録：${best}面</p><button data-a="new">もう一度</button><button data-a="title">タイトル</button>`;
+}
+
+// ---- 指の操作 ----
+let path=null,turn=0;
+const pos=e=>{ const r=cv.getBoundingClientRect(); return {x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H,t:e.timeStamp}; };
+cv.onpointerdown=e=>{
+  const p=pos(e);
+  if(state!=="play"||cutin>0) return;
+  if(p.y>44&&p.y<74&&p.x<88){ muted=!muted; try{ localStorage.setItem("saisen-mute",muted?"1":"0"); }catch(x){} sfx.click(); return; }
+  if(p.y<40&&p.x<90){ menu(); return; }
+  if(p.y>590&&p.x<120){ topView=!topView; return; }
+  if(p.y>590&&p.x>232){ buyHint(); return; }
+  if(coin||wait>0||money<5) return;
+  cv.setPointerCapture(e.pointerId); path=[p]; turn=0;
+};
+cv.onpointermove=e=>{
+  if(!path) return;
+  const p=pos(e),q=path[path.length-1];
+  if(Math.hypot(p.x-q.x,p.y-q.y)<6) return;
+  if(path.length>1){ const o=path[path.length-2];
+    let d=Math.atan2(p.y-q.y,p.x-q.x)-Math.atan2(q.y-o.y,q.x-o.x);
+    d=Math.atan2(Math.sin(d),Math.cos(d));
+    if(Math.abs(d)<2) turn+=d; // 急な切り返しは回転に数えない
+  }
+  path.push(p);
+};
+// 一周ちょっと以上回すと回転がかかる（2周半で最大）
+const spinOf=t=>Math.abs(t)<4.5?0:Math.sign(t)*Math.min(1,(Math.abs(t)-3)/12);
+cv.onpointerup=e=>{
+  if(!path) return;
+  const p=pos(e); let i=path.length-1;
+  while(i>0&&p.t-path[i].t<90) i--;
+  const o=path[i],dx=p.x-o.x,dy=p.y-o.y,dt=Math.max(16,p.t-o.t),sp=spinOf(turn);
+  path=null;
+  const speed=-dy/dt; // px/ms
+  if(dy>-25||speed<.25) return;
+  const pw=Math.max(0,Math.min(1,(speed-.4)/2));
+  coin=launch(pw,Math.max(-.6,Math.min(.6,dx/-dy*.6)),sp);
+  money-=5; trail=[]; land=null; power=pw; msgT=0; sfx.throw();
+};
+cv.onpointercancel=()=>path=null;
+
+function step(dt){
+  time+=dt; if(msgT>0) msgT-=dt; if(cutin>0) cutin-=dt;
+  if(wait>0&&(wait-=dt)<=0){ if(state==="win") cleared(); else if(money<5) over(); else ready(); }
+  if(!coin||state!=="play") return;
+  const py=coin.y, before=coin.bounce, r=fly(coin,st,time,dt);
+  trail.push([coin.x,coin.y,coin.z]);
+  if(!land&&py>=BH&&coin.y<BH&&coin.vy<0) land=[coin.x,coin.z];
+  if(coin.bounce>before){ sfx.bounce(coin.bounce); msg=`跳ね返り ×${coin.bounce}`; msgT=.8; }
+  else if(r==="hit"&&coin.age-(coin.boxT||0)>.15){ coin.boxT=coin.age; sfx.box(); }
+  if(r==="in"||r==="out"){
+    last=trail;
+    if(r==="in"){ lastBounce=coin.bounce; state="win"; wait=1; msg="チャリーン！"; msgT=1; sfx.win(); }
+    else {
+      // どちらに直せばいいかを伝える
+      const q=land||[coin.x,coin.z], dz=q[1]-st.z, dx=q[0]-BOXX(st);
+      sfx.miss(); gold=false;
+      msg=coin.hits?"はね返った":dz<-BD?"弱い！ もう少し速く":dz>BD?"強い！ もう少しゆっくり":dx<0?"左にそれた":"右にそれた"; msgT=1.6; wait=.4;
+    }
+    coin=null;
+  }
+}
+
+// ---- 描画 ----
+const pj=(x,y,z)=>{ const s=F/(z+CAMZ); return [W/2+x*s,HOR+(CAMY-y)*s,s]; };
+function poly(pts,fill){ ctx.fillStyle=fill; ctx.beginPath(); pts.forEach((p,i)=>{ const [x,y]=pj(...p); ctx[i?"lineTo":"moveTo"](x,y); }); ctx.closePath(); ctx.fill(); }
+function ell(x,y,rx,ry,fill){ ctx.fillStyle=fill; ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,7); ctx.fill(); }
+function drawObs(o){
+  if(o.kind==="ema"){
+    ctx.globalAlpha=.75; // 奥の賽銭箱が透けて見える
+    poly([[o.x1,o.h,o.z1],[o.x2,o.h,o.z2],[o.x2,o.h-.3,o.z2],[o.x1,o.h-.3,o.z1]],"#6b4226");
+    for(const x of [o.x1,o.x2]) poly([[x-.08,o.h,o.z1],[x+.08,o.h,o.z1],[x+.08,0,o.z1],[x-.08,0,o.z1]],"#6b4226");
+    const n=Math.round((o.x2-o.x1)/.5);
+    for(let i=0;i<n;i++) for(let j=0;j<5;j++){
+      const x=o.x1+(o.x2-o.x1)*i/n,y=.4+j*(o.h-.8)/5,w=(o.x2-o.x1)/n-.06,h=(o.h-.8)/5-.1;
+      poly([[x,y,o.z1],[x,y+h*.75,o.z1],[x+w/2,y+h,o.z1],[x+w,y+h*.75,o.z1],[x+w,y,o.z1]],(i+j)%2?"#d9a066":"#e8bb7f");
+    }
+    ctx.globalAlpha=1; return;
+  }
+  const ox=obsX(o,time),[x,y,s]=pj(ox,0,o.z),u=(w,h)=>[x+w*s,y-h*s];
+  const rect=(cx,h0,w,h,c)=>{ ctx.fillStyle=c; ctx.fillRect(x+(cx-w/2)*s,y-(h0+h)*s,w*s,h*s); };
+  const dot=(cx,h,rx,ry,c)=>ell(...u(cx,h),rx*s,ry*s,c);
+  ell(x,y,o.r*1.2*s,o.r*.4*s,"#0003");
+  if(o.kind==="post"){ rect(0,0,o.r*2,o.h,"#c63d2f"); rect(.1,0,o.r*.5,o.h,"#e0614f"); rect(0,0,o.r*2.4,.35,"#222"); }
+  if(o.kind==="toro"){ rect(0,0,.9,.25,"#777c80"); rect(0,.25,.35,.85,"#90959a"); rect(0,1.1,.8,.45,"#a5aaae"); rect(0,1.18,.3,.28,"#ffd766");
+    ctx.fillStyle="#6d7276"; ctx.beginPath(); ctx.moveTo(...u(-.6,1.55)); ctx.lineTo(...u(0,1.95)); ctx.lineTo(...u(.6,1.55)); ctx.fill(); }
+  if(o.kind==="koma"){ // 台座に座る石の狛犬
+    const f=o.face;
+    rect(0,0,1.1,.7,"#7b7f83"); rect(0,.7,1.25,.14,"#63676b");
+    dot(-f*.18,1.18,.4,.36,"#a9aea9"); dot(f*.08,1.38,.3,.52,"#b6bbb6");
+    rect(f*.22,.84,.16,.5,"#b6bbb6"); rect(-f*.02,.84,.16,.4,"#9fa49f");
+    for(let i=0;i<8;i++) dot(f*.12+Math.cos(i*.8)*.27,1.93+Math.sin(i*.8)*.27,.14,.14,"#8f948f");
+    dot(f*.16,1.93,.29,.27,"#c3c8c3");
+    dot(f*.06,2.01,.05,.06,"#333"); dot(f*.28,2.01,.05,.06,"#333"); dot(f*.2,1.82,.17,.07,"#6b4a48");
+    dot(-f*.04,2.24,.08,.12,"#9fa49f"); dot(f*.34,2.24,.08,.12,"#9fa49f");
+    dot(-f*.5,1.5,.14,.28,"#8f948f");
+  }
+  if(o.kind==="cat"){ // 招き猫
+    dot(0,.75,.48,.7,"#fff"); dot(0,1.7,.45,.42,"#fff");
+    for(const d of [-1,1]){ ctx.fillStyle="#f29c38"; ctx.beginPath(); ctx.moveTo(...u(d*.42,1.85)); ctx.lineTo(...u(d*.34,2.32)); ctx.lineTo(...u(d*.1,2.08)); ctx.fill();
+      dot(d*.17,1.75,.05,.07,"#222"); }
+    dot(0,1.58,.06,.04,"#e56"); rect(0,1.22,.62,.1,"#c63d2f"); dot(0,1.18,.11,.11,"#f5c542");
+    dot(.46,1.6+Math.sin(time*6)*.12,.14,.24,"#fff");
+  }
+}
+function drawBox(st){
+  const bx=BOXX(st),l=bx-BW,r=bx+BW,n=st.z-BD,f=st.z+BD,h=BH;
+  poly([[l,h,n],[r,h,n],[r,h,f],[l,h,f]],"#2a160b");
+  for(let i=1;i<6;i++){ const z=n+(f-n)*i/6; poly([[l,h,z],[r,h,z],[r,h,z+.07],[l,h,z+.07]],"#8a5a33"); }
+  poly([[l,h,n],[r,h,n],[r,0,n],[l,0,n]],"#7a4a28");
+  if(bx>.9) poly([[l,h,n],[l,h,f],[l,0,f],[l,0,n]],"#5e371d");
+  if(bx<-.9) poly([[r,h,n],[r,h,f],[r,0,f],[r,0,n]],"#5e371d");
+  for(const y of [.06,h-.08]) poly([[l,y+.06,n],[r,y+.06,n],[r,y,n],[l,y,n]],"#c9a24a");
+  const [x,y,s]=pj(bx,h*.45,n); ctx.fillStyle="#f3e2bd"; ctx.font=`bold ${s*.42}px serif`; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText("奉　納",x,y);
+}
+function drawCoin(x,y,r,rot){
+  const w=Math.max(.15,Math.abs(Math.cos(rot)));
+  ell(x,y,r*w,r,"#b8862b"); ell(x,y,r*w*.82,r*.82,"#f2cc5b"); ell(x,y,r*w*.26,r*.26,"#7a571a");
+}
+// 上から見た図。x,y は左上、s は1mの大きさ
+function topMap(x,y,w,h,s){
+  ctx.save(); ctx.beginPath(); ctx.rect(x,y,w,h); ctx.clip();
+  ctx.fillStyle="#d8d3c0"; ctx.fillRect(x,y,w,h);
+  const X=v=>x+w/2+v*s, Z=v=>y+h-s*1-v*s;
+  ctx.strokeStyle="#0002"; ctx.lineWidth=1; ctx.fillStyle="#555"; ctx.font="9px sans-serif"; ctx.textAlign="left";
+  for(let z=2;z<=12;z+=2){ ctx.beginPath(); ctx.moveTo(x,Z(z)); ctx.lineTo(x+w,Z(z)); ctx.stroke(); ctx.fillText(z+"m",x+2,Z(z)-6); }
+  const bx=BOXX(st);
+  ctx.fillStyle="#7a4a28"; ctx.fillRect(X(bx-BW),Z(st.z+BD),BW*2*s,BD*2*s);
+  ctx.strokeStyle="#c9a24a"; ctx.lineWidth=2; ctx.strokeRect(X(bx-BW),Z(st.z+BD),BW*2*s,BD*2*s);
+  const col={toro:"#6d7276",post:"#c63d2f",koma:"#8f948f",cat:"#fff"};
+  for(const o of st.obs){
+    if(o.kind==="ema"){ ctx.strokeStyle="#6b4226"; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(X(o.x1),Z(o.z1)); ctx.lineTo(X(o.x2),Z(o.z2)); ctx.stroke(); continue; }
+    ell(X(obsX(o,time)),Z(o.z),o.r*s,o.r*s,col[o.kind]);
+    ctx.fillStyle="#222"; ctx.font=`${Math.max(8,s*.5)}px sans-serif`; ctx.textAlign="center";
+    ctx.fillText({toro:"灯",post:"柱",koma:"狛",cat:"猫"}[o.kind],X(obsX(o,time)),Z(o.z));
+  }
+  if(hint){ ctx.strokeStyle="#e11d48"; ctx.lineWidth=2; ctx.setLineDash([4,4]); ctx.beginPath(); hint.path.forEach((p,i)=>ctx[i?"lineTo":"moveTo"](X(p[0]),Z(p[2]))); ctx.stroke(); ctx.setLineDash([]); }
+  const line=coin?trail:last;
+  ctx.strokeStyle="#2563eb"; ctx.lineWidth=2; ctx.beginPath(); line.forEach((p,i)=>ctx[i?"lineTo":"moveTo"](X(p[0]),Z(p[2]))); ctx.stroke();
+  if(land){ ctx.strokeStyle="#e11d48"; ctx.lineWidth=3; const a=X(land[0]),b=Z(land[1]);
+    ctx.beginPath(); ctx.moveTo(a-5,b-5); ctx.lineTo(a+5,b+5); ctx.moveTo(a+5,b-5); ctx.lineTo(a-5,b+5); ctx.stroke(); }
+  if(coin) drawCoin(X(coin.x),Z(coin.z),5,0); else ell(X(0),Z(0),5,5,"#f2cc5b");
+  ctx.restore();
+  ctx.strokeStyle="#222"; ctx.lineWidth=2; ctx.strokeRect(x,y,w,h);
+}
+function draw(){
+  ctx.setTransform(k,0,0,k,0,0);
+  ctx.fillStyle="#bfe0ee"; ctx.fillRect(0,0,W,H);
+  // 社殿
+  ctx.fillStyle="#3c4750"; ctx.beginPath(); ctx.moveTo(20,170); ctx.quadraticCurveTo(110,140,180,90); ctx.quadraticCurveTo(250,140,340,170); ctx.fill();
+  ctx.fillStyle="#a93226"; ctx.fillRect(60,168,240,62); ctx.fillStyle="#f4ecd8"; for(let i=0;i<5;i++) ctx.fillRect(72+i*46,178,32,46);
+  ctx.fillStyle="#9c9a8c"; ctx.fillRect(0,228,W,H-228);
+  poly([[-1.4,0,-.9],[1.4,0,-.9],[1.4,0,30],[-1.4,0,30]],"#c9c5b5");
+  for(let z=0;z<16;z+=1.2) poly([[-1.4,0,z],[1.4,0,z],[1.4,0,z+.05],[-1.4,0,z+.05]],"#aaa694");
+  // 奥から順に描く
+  const list=st.obs.map(o=>[o.kind==="ema"?o.z1:o.z,()=>drawObs(o)]);
+  list.push([st.z,()=>drawBox(st)]);
+  if(coin) list.push([coin.z,()=>{ const [sx,sy]=pj(coin.x,0,coin.z); const s=F/(coin.z+CAMZ); ell(sx,sy,CR*s,CR*s*.35,"#0004");
+    const [x,y]=pj(coin.x,coin.y,coin.z); if(gold){ ctx.shadowColor="#fff3a0"; ctx.shadowBlur=25*k; } drawCoin(x,y,CR*s*(gold?1.5:1.25),coin.rot); ctx.shadowBlur=0; }]);
+  list.sort((a,b)=>b[0]-a[0]).forEach(e=>e[1]());
+  if(state==="title") return;
+  if(topView){ ctx.fillStyle="#3b4048"; ctx.fillRect(0,40,W,H-40); topMap(30,70,300,500,40); }
+  else topMap(262,48,92,150,12);
+  ctx.fillStyle="#ffffffaa";
+  for(let i=3;i<(coin?trail:last).length;i+=5){ const p=(coin?trail:last)[i]; const [x,y]=pj(...p); if(!topView) ctx.fillRect(x-1.5,y-1.5,3,3); }
+  // 手元の硬貨と指の跡
+  if(state==="play"&&!coin&&money>=5){
+    const sp=path?spinOf(turn):0,[x,y,s]=topView?[180,530,F/CAMZ]:pj(0,1,0);
+    if(gold){ ell(x,y,34+Math.sin(time*6)*4,34+Math.sin(time*6)*4,"#ffe27a66"); ctx.shadowColor="#fff3a0"; ctx.shadowBlur=25*k; }
+    drawCoin(x,y,CR*s*1.4,sp?time*sp*18:0); ctx.shadowBlur=0;
+    if(gold){ ctx.fillStyle="#7a3b00"; ctx.font="bold 13px sans-serif"; ctx.textAlign="center"; ctx.fillText("黄金　報酬2倍",x,y-40); }
+    if(sp){ ctx.strokeStyle=sp>0?"#e8572a":"#2563eb"; ctx.lineWidth=3+Math.abs(sp)*4; ctx.beginPath(); ctx.arc(x,y,34,time*sp*12,time*sp*12+4.5); ctx.stroke();
+      ctx.fillStyle="#222"; ctx.font="bold 14px sans-serif"; ctx.textAlign="center"; ctx.fillText(`${sp>0?"右":"左"}回転 ${Math.round(Math.abs(sp)*100)}%`,x,y+52); }
+    if(path){ ctx.strokeStyle="#fff"; ctx.lineWidth=2; ctx.beginPath(); path.forEach((p,i)=>ctx[i?"lineTo":"moveTo"](p.x,p.y)); ctx.stroke(); }
+  }
+  ctx.fillStyle="#222c"; ctx.fillRect(0,0,W,40); ctx.fillStyle="#fff"; ctx.font="bold 14px sans-serif"; ctx.textBaseline="middle";
+  ctx.textAlign="left"; ctx.fillText("≡ メニュー",10,20);
+  ctx.textAlign="center"; ctx.fillText(`第${level}面`,W/2,20);
+  ctx.textAlign="right"; ctx.fillText(`所持金 ${money}円`,W-10,20);
+  ctx.fillStyle="#222d"; ctx.fillRect(8,598,108,32); ctx.fillStyle="#fff"; ctx.textAlign="center"; ctx.fillText(topView?"後ろから見る":"上から見る",62,614);
+  ctx.fillStyle="#222d"; ctx.fillRect(8,46,76,26); ctx.fillStyle="#fff"; ctx.textAlign="center"; ctx.font="bold 12px sans-serif"; ctx.fillText(muted?"音 OFF":"音 ON",46,59); ctx.font="bold 14px sans-serif";
+  if(st.wind){ ctx.textAlign="center"; ctx.fillStyle=topView?"#fff":"#14466b"; ctx.fillText(`風 ${st.wind>0?"→→→":"←←←"}`,W/2,58); }
+  if(power!==null||hint){ ctx.fillStyle="#0005"; ctx.fillRect(336,440,12,140);
+    if(power!==null){ ctx.fillStyle="#f2cc5b"; ctx.fillRect(336,580-140*power,12,140*power); }
+    if(hint){ ctx.fillStyle="#e11d48"; ctx.fillRect(328,578-140*hint.p,28,4); }
+    ctx.fillStyle="#222"; ctx.textAlign="right"; ctx.font="11px sans-serif"; ctx.fillText(power!==null?"前の強さ":"目標の強さ",348,430); }
+  drawHint();
+  ctx.fillStyle=hint||money<HINT+5?"#777d":"#b7372b"; ctx.fillRect(238,598,114,32); ctx.fillStyle="#fff"; ctx.font="bold 14px sans-serif"; ctx.textAlign="center"; ctx.fillText(hint?"ヒント表示中":`ヒント ${HINT}円`,295,614);
+  if(msgT>0){ ctx.textAlign="center"; ctx.font="bold 16px sans-serif"; ctx.lineWidth=4; ctx.strokeStyle="#000a"; ctx.strokeText(msg,W/2,84); ctx.fillStyle="#fff"; ctx.fillText(msg,W/2,84); }
+  drawCutin();
+}
+let prev=0;
+function loop(t){
+  const dt=Math.min((t-prev)/1000,.04); prev=t;
+  for(let i=0;i<4;i++) step(dt/4);
+  draw(); requestAnimationFrame(loop);
+}
+function resize(){
+  const s=Math.min(innerWidth/W,innerHeight/H),d=devicePixelRatio||1;
+  cv.style.width=W*s+"px"; cv.style.height=H*s+"px"; k=s*d; cv.width=Math.round(W*k); cv.height=Math.round(H*k);
+}
+addEventListener("resize",resize); resize();
+title(); requestAnimationFrame(loop);
+(window.adsbygoogle=window.adsbygoogle||[]).push({});
+</script>
+</body>
+</html>
